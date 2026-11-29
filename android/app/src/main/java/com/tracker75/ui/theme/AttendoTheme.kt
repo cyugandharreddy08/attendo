@@ -11,20 +11,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object AttendoColors {
-    val ObsidianCanvas = Color(0xFF07090F)
-    val DeepSurface = Color(0xFF0D111A)
-    val ElevatedSurface = Color(0xFF141926)
+    val ObsidianCanvas = Color(0xFF080A10)
+    val DeepSurface = Color(0xFF101420)
+    val ElevatedSurface = Color(0xFF171C2E)
 
-    // True multi-stop glassmorphism tokens
-    val GlassTop = Color(0x20FFFFFF)
-    val GlassMid = Color(0x10FFFFFF)
-    val GlassBottom = Color(0x06FFFFFF)
-    val GlassBorderTop = Color(0x44FFFFFF)
-    val GlassBorderBottom = Color(0x0EFFFFFF)
+    // True multi-stop glassmorphism tokens (from Figma Midnight Editorial Glass)
+    val GlassTop = Color(0x22171C2E)
+    val GlassMid = Color(0xB8171C2E)
+    val GlassBottom = Color(0x9E101420)
+    val GlassBorderTop = Color(0x38F8FAFC)
+    val GlassBorderBottom = Color(0x10F8FAFC)
 
-    // Refined Obsidian Aurora Palette
-    val Indigo = Color(0xFF6366F1)
-    val IndigoLight = Color(0xFF818CF8)
+    // Refined Figma Midnight Editorial Palette
+    val Indigo = Color(0xFF6D5DF6)
+    val IndigoLight = Color(0xFF8B7FF9)
     val Violet = Color(0xFFA855F7)
     val Cyan = Color(0xFF22D3EE)
     val Emerald = Color(0xFF10B981)

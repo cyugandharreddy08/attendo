@@ -61,7 +61,7 @@ fun CyberSplashScreen(onFinished: () -> Unit) {
                 shape = RoundedCornerShape(20.dp)
             ) {
                 Text(
-                    text = "v10.0.1 • GROQ + RUST COPILOT",
+                    text = "v11.0.0 • FIGMA EDITORIAL GLASS",
                     color = AttendoColors.Cyan,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
