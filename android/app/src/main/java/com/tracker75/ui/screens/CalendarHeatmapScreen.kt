@@ -19,11 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tracker75.ui.components.GlassActionPill
 import com.tracker75.ui.components.GlassCard
+import com.tracker75.ui.components.PageHeading
 import com.tracker75.ui.components.physicsPressable
 import com.tracker75.ui.theme.AttendoColors
 import com.tracker75.viewmodel.AttendoViewModel
@@ -71,41 +74,37 @@ fun CalendarHeatmapScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = AttendoColors.TextPrimary)
+            PageHeading(
+                label = "PLAN YOUR TIME",
+                title = "Calendar",
+                detail = "Browse your timetable and review attendance by date.",
+                action = {
+                    GlassActionPill(
+                        text = "Back",
+                        selected = true,
+                        activeColor = AttendoColors.Indigo,
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        onClick = onBack
+                    )
                 }
-                Text(
-                    "Monthly Calendar",
-                    color = AttendoColors.TextPrimary,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
+            )
         }
 
-        // Spacious Monthly Calendar Card
         item {
-            GlassCard(accentColor = AttendoColors.Indigo) {
+            GlassCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { monthOffset-- }) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Prev", tint = AttendoColors.TextPrimary)
-                    }
-                    Text(
-                        monthTitle,
-                        color = AttendoColors.TextPrimary,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(onClick = { monthOffset++ }) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next", tint = AttendoColors.TextPrimary)
+                    Text(monthTitle, color = AttendoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Row {
+                        IconButton(onClick = { monthOffset-- }) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Prev", tint = AttendoColors.TextPrimary)
+                        }
+                        IconButton(onClick = { monthOffset++ }) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "Next", tint = AttendoColors.TextPrimary)
+                        }
                     }
                 }
 
@@ -116,23 +115,21 @@ fun CalendarHeatmapScreen(
                         Text(
                             text = d,
                             color = AttendoColors.TextMuted,
+                            fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 val totalCells = firstWeekdayOffset + daysInMonth
                 val rows = (totalCells + 6) / 7
                 for (r in 0 until rows) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         for (c in 0 until 7) {
@@ -145,26 +142,18 @@ fun CalendarHeatmapScreen(
                                 val iso = isoFmt.format(cellCal.time)
                                 val level = activityMap[iso] ?: 0
                                 val isSelected = iso == selectedDate
-                                val dotColor = when {
-                                    level >= 3 -> AttendoColors.Emerald
-                                    level >= 1 -> AttendoColors.Cyan
-                                    else -> Color.Transparent
-                                }
 
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(46.dp)
                                         .physicsPressable(scaleDown = 0.90f) { vm.selectDate(iso) }
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (isSelected) AttendoColors.Indigo.copy(alpha = 0.35f)
-                                            else Color(0x0DFFFFFF)
-                                        )
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (isSelected) AttendoColors.Selected else AttendoColors.ElevatedSurface)
                                         .border(
                                             0.9.dp,
-                                            if (isSelected) AttendoColors.IndigoLight else Color(0x16FFFFFF),
-                                            RoundedCornerShape(14.dp)
+                                            if (isSelected) AttendoColors.Indigo else AttendoColors.Line,
+                                            RoundedCornerShape(12.dp)
                                         ),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
@@ -172,21 +161,21 @@ fun CalendarHeatmapScreen(
                                     Text(
                                         text = dayNum.toString(),
                                         color = AttendoColors.TextPrimary,
-                                        fontSize = 14.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
                                     )
-                                    if (dotColor != Color.Transparent) {
+                                    if (level > 0) {
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Box(
                                             modifier = Modifier
-                                                .size(6.dp)
+                                                .size(5.dp)
                                                 .clip(CircleShape)
-                                                .background(dotColor)
+                                                .background(AttendoColors.Emerald)
                                         )
                                     }
                                 }
                             } else {
-                                Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                                Spacer(modifier = Modifier.weight(1f).height(46.dp))
                             }
                         }
                     }
@@ -195,12 +184,7 @@ fun CalendarHeatmapScreen(
         }
 
         item {
-            Text(
-                "Classes on $selectedDate",
-                color = AttendoColors.TextPrimary,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Classes on $selectedDate", color = AttendoColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
 
         val dayList = (0 until dayClasses.length()).map { dayClasses.getJSONObject(it) }
@@ -224,7 +208,8 @@ fun CalendarHeatmapScreen(
                         }
                         Text(
                             cls.optString("status", "unmarked").uppercase(),
-                            color = AttendoColors.Cyan,
+                            color = AttendoColors.Indigo,
+                            fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )

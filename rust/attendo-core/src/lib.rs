@@ -317,7 +317,7 @@ fn dispatch_inner(method: &str, args: &Value) -> AttendoResult<Value> {
         }),
 
         "check_github_update" => {
-            let code = args.get("version_code").and_then(|v| v.as_i64()).unwrap_or(1100) as i32;
+            let code = args.get("version_code").and_then(|v| v.as_i64()).unwrap_or(1200) as i32;
             let res = cloud_services::check_for_github_update(code)?;
             Ok(serde_json::to_value(res)?)
         }

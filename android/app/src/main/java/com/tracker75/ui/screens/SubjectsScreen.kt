@@ -14,8 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,146 +40,124 @@ fun SubjectsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        "Subjects",
-                        color = AttendoColors.TextPrimary,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        "${list.size} active course(s)",
-                        color = AttendoColors.TextSecondary,
-                        fontSize = 12.sp
-                    )
+            PageHeading(
+                label = "YOUR COURSES",
+                title = "Subjects",
+                detail = "See how your attendance is shaping up in each course.",
+                action = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlassActionPill("Vault", false, AttendoColors.Amber, Icons.Rounded.Archive, onClick = onOpenVault)
+                        GlassActionPill("What-If", false, AttendoColors.Indigo, Icons.Rounded.Calculate, onClick = { showSimDialog = true })
+                        GlassActionPill("Add", true, AttendoColors.Selected, Icons.Rounded.Add, onClick = { showAddDialog = true })
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassActionPill(
-                        text = "Vault",
-                        selected = false,
-                        activeColor = AttendoColors.Amber,
-                        icon = Icons.Rounded.RestoreFromTrash,
-                        onClick = onOpenVault
-                    )
-                    GlassActionPill(
-                        text = "What-If",
-                        selected = false,
-                        activeColor = AttendoColors.Cyan,
-                        icon = Icons.Rounded.Calculate,
-                        onClick = { showSimDialog = true }
-                    )
-                    GlassActionPill(
-                        text = "Add",
-                        selected = true,
-                        activeColor = AttendoColors.Indigo,
-                        icon = Icons.Rounded.Add,
-                        onClick = { showAddDialog = true }
-                    )
-                }
-            }
+            )
         }
 
-        itemsIndexed(list) { idx, item ->
-            val subj = item.getJSONObject("subject")
-            val metrics = item.getJSONObject("metrics")
-            val pct = metrics.optInt("percent", 0)
-            val tgt = metrics.optInt("targetPercent", 75)
-            val eligible = metrics.optBoolean("isEligible", true)
-            val bunks = metrics.optInt("maxBunkableHours", 0)
-            val needed = metrics.optInt("neededConsecutiveHours", 0)
-            val attended = metrics.optDouble("attendedHours", 0.0).toInt()
-            val conducted = metrics.optDouble("conductedHours", 0.0).toInt()
-
-            val accent = if (eligible) AttendoColors.Emerald else AttendoColors.Rose
-            val animRatio by animateFloatAsState(
-                targetValue = (pct / 100f).coerceIn(0f, 1f),
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 240f),
-                label = "subjProgress"
-            )
-
-            StaggeredEntrance(index = idx) {
-                GlassCard(accentColor = accent) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+        if (list.isEmpty()) {
+            item {
+                GlassCard {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = subj.optString("name"),
-                                color = AttendoColors.TextPrimary,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${subj.optString("subject_type").uppercase()} • ${subj.optInt("credits", 3)} Credits • $attended/$conducted hrs",
-                                color = AttendoColors.TextSecondary,
-                                fontSize = 12.sp
+                        TileIcon(Icons.Rounded.MenuBook)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("No active subjects", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold)
+                        Text("Add a subject or restore from the Recovery Vault.", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(list) { idx, item ->
+                val subj = item.getJSONObject("subject")
+                val metrics = item.getJSONObject("metrics")
+                val pct = metrics.optInt("percent", 0)
+                val tgt = metrics.optInt("targetPercent", 75)
+                val eligible = metrics.optBoolean("isEligible", true)
+                val bunks = metrics.optInt("maxBunkableHours", 0)
+                val needed = metrics.optInt("neededConsecutiveHours", 0)
+                val attended = metrics.optDouble("attendedHours", 0.0).toInt()
+                val conducted = metrics.optDouble("conductedHours", 0.0).toInt()
+
+                val stFg = if (eligible) AttendoColors.Emerald else AttendoColors.Rose
+                val stBg = if (eligible) AttendoColors.MintSoft else AttendoColors.RoseSoft
+                val animRatio by animateFloatAsState(
+                    targetValue = (pct / 100f).coerceIn(0f, 1f),
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 240f),
+                    label = "subjProgress"
+                )
+
+                StaggeredEntrance(index = idx) {
+                    GlassCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TileIcon(Icons.Rounded.MenuBook, tint = stFg, bg = stBg, size = 38.dp)
+                            StatusPill(
+                                text = if (eligible) "On track" else "Below target",
+                                fg = stFg,
+                                bg = stBg
                             )
                         }
-                        Text(
-                            text = "$pct%",
-                            color = accent,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x1EFFFFFF))
-                    ) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(subj.optString("name"), color = AttendoColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${subj.optString("subject_type").uppercase()} · ${subj.optInt("credits", 3)} credits",
+                            color = AttendoColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text("$pct%", color = AttendoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("$attended / $conducted sessions", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
                         Box(
                             modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(animRatio)
+                                .fillMaxWidth()
+                                .height(7.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(accent, AttendoColors.Cyan)
-                                    )
-                                )
-                        )
-                    }
+                                .background(AttendoColors.ElevatedSurface)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(animRatio)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(stFg)
+                            )
+                        }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (eligible) "Safe: Bunk $bunks hr(s)" else "Need $needed consecutive hr(s) for $tgt%",
-                            color = if (eligible) AttendoColors.Emerald else AttendoColors.Rose,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassActionPill(
-                                text = "Edit",
-                                selected = false,
-                                activeColor = AttendoColors.IndigoLight,
-                                onClick = { editingSubject = subj }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (eligible) "Safe to miss: $bunks hr(s)" else "Need $needed hr(s) for $tgt%",
+                                color = stFg,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            GlassActionPill(
-                                text = "Delete",
-                                selected = false,
-                                activeColor = AttendoColors.Rose,
-                                onClick = { vm.deleteSubject(subj.optLong("id")) }
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                GlassActionPill("Edit", false, AttendoColors.Indigo, onClick = { editingSubject = subj })
+                                GlassActionPill("Move to vault", false, AttendoColors.Rose, Icons.Rounded.Archive, onClick = { vm.deleteSubject(subj.optLong("id")) })
+                            }
                         }
                     }
                 }
@@ -200,7 +176,7 @@ fun SubjectsScreen(
                 vm.addOrUpdateSubject(
                     id = editingSubject?.optLong("id"),
                     name = name,
-                    color = "#6366F1",
+                    color = "#C5B2FF",
                     targetPercent = tgt,
                     subjectType = type,
                     isFrozen = false,
@@ -246,20 +222,8 @@ private fun SubjectFormDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Subject Name") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassActionPill(
-                        text = "Theory",
-                        selected = type == "theory",
-                        activeColor = AttendoColors.Indigo,
-                        onClick = { type = "theory" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlassActionPill(
-                        text = "Lab",
-                        selected = type == "lab",
-                        activeColor = AttendoColors.Cyan,
-                        onClick = { type = "lab" },
-                        modifier = Modifier.weight(1f)
-                    )
+                    GlassActionPill("Theory", type == "theory", AttendoColors.Indigo, onClick = { type = "theory" }, modifier = Modifier.weight(1f))
+                    GlassActionPill("Lab", type == "lab", AttendoColors.Emerald, onClick = { type = "lab" }, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Target %") }, modifier = Modifier.weight(1f))
@@ -314,7 +278,7 @@ private fun WhatIfSimulatorDialog(onDismiss: () -> Unit) {
                     OutlinedTextField(value = addAttend, onValueChange = { addAttend = it }, label = { Text("+ Attend") }, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = addMiss, onValueChange = { addMiss = it }, label = { Text("+ Bunk") }, modifier = Modifier.weight(1f))
                 }
-                Text(resultText, color = AttendoColors.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(resultText, color = AttendoColors.Indigo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         },
         confirmButton = {
@@ -327,7 +291,7 @@ private fun WhatIfSimulatorDialog(onDismiss: () -> Unit) {
                         .put("additional_missed", addMiss.toDoubleOrNull() ?: 0.0)
                         .put("target_percent", 75)
                     AttendoCore.invoke("simulate_attendance", p).onSuccess { r ->
-                        resultText = "${r.optInt("projectedPercent")}% • ${r.optString("statusMessage")}"
+                        resultText = "${r.optInt("projectedPercent")}% · ${r.optString("statusMessage")}"
                     }
                 }
             }) { Text("Simulate") }

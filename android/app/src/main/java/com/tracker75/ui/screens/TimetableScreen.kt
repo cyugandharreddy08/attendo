@@ -1,22 +1,32 @@
 package com.tracker75.ui.screens
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,82 +55,82 @@ fun TimetableScreen(
 
     var showAddSlotDialog by remember { mutableStateOf(false) }
     var shiftTarget by remember { mutableStateOf<JSONObject?>(null) }
+    var filter by remember { mutableStateOf("All") }
+    var expandedId by remember { mutableStateOf<Long?>(null) }
 
     val weekDays = remember {
         val cal = Calendar.getInstance()
-        cal.add(Calendar.DAY_OF_YEAR, -2)
+        val dow = (cal.get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+        cal.add(Calendar.DAY_OF_YEAR, -dow)
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val dayFmt = SimpleDateFormat("EEE", Locale.US)
-        val numFmt = SimpleDateFormat("dd", Locale.US)
+        val dayFmt = SimpleDateFormat("EE", Locale.US)
+        val numFmt = SimpleDateFormat("d", Locale.US)
         (0..6).map {
             val d = cal.time
-            val triple = Triple(fmt.format(d), dayFmt.format(d), numFmt.format(d))
+            val triple = Triple(fmt.format(d), dayFmt.format(d).take(2), numFmt.format(d))
             cal.add(Calendar.DAY_OF_YEAR, 1)
             triple
         }
     }
 
+    val rawList = remember(dayClasses) { (0 until dayClasses.length()).map { dayClasses.getJSONObject(it) } }
+    val filteredList = remember(rawList, filter) {
+        when (filter) {
+            "Present" -> rawList.filter { it.optString("status") == "present" }
+            "Absent" -> rawList.filter { it.optString("status") == "absent" }
+            else -> rawList
+        }
+    }
+
+    val pct = overall?.optInt("percent", 0) ?: 0
+    val tgt = overall?.optInt("targetPercent", 75) ?: 75
+    val attended = overall?.optDouble("attendedHours", 0.0)?.toInt() ?: 0
+    val conducted = overall?.optDouble("conductedHours", 0.0)?.toInt() ?: 0
+    val bunks = overall?.optInt("maxBunkableHours", 0) ?: 0
+    val eligible = overall?.optBoolean("isEligible", true) ?: true
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header Bar
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Schedule",
-                        color = AttendoColors.TextPrimary,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = selectedDate,
-                        color = AttendoColors.TextSecondary,
-                        fontSize = 12.sp
-                    )
+            PageHeading(
+                label = "ATTENDANCE TRACKER",
+                title = "Schedule",
+                detail = selectedDate,
+                action = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GlassActionPill(
+                            text = "Undo",
+                            selected = false,
+                            activeColor = AttendoColors.Amber,
+                            icon = Icons.AutoMirrored.Rounded.Undo,
+                            onClick = { vm.undoLastEdit() }
+                        )
+                        GlassActionPill(
+                            text = "",
+                            selected = true,
+                            activeColor = AttendoColors.Indigo,
+                            icon = Icons.Rounded.CalendarMonth,
+                            onClick = onOpenCalendar
+                        )
+                        GlassActionPill(
+                            text = "Slot",
+                            selected = true,
+                            activeColor = AttendoColors.Selected,
+                            icon = Icons.Rounded.Add,
+                            onClick = { showAddSlotDialog = true }
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassActionPill(
-                        text = "Undo",
-                        selected = false,
-                        activeColor = AttendoColors.Amber,
-                        icon = Icons.Rounded.Undo,
-                        onClick = { vm.undoLastEdit() }
-                    )
-                    GlassActionPill(
-                        text = "Calendar",
-                        selected = true,
-                        activeColor = AttendoColors.Indigo,
-                        icon = Icons.Rounded.CalendarMonth,
-                        onClick = onOpenCalendar
-                    )
-                    GlassActionPill(
-                        text = "Slot",
-                        selected = true,
-                        activeColor = AttendoColors.Cyan,
-                        icon = Icons.Rounded.Add,
-                        onClick = { showAddSlotDialog = true }
-                    )
-                }
-            }
+            )
         }
 
-        // Hero Attendance Glass Card
+        // AttendanceHero (from Figma Make)
         item {
-            val pct = overall?.optInt("percent", 0) ?: 0
-            val tgt = overall?.optInt("targetPercent", 75) ?: 75
-            val bunks = overall?.optInt("maxBunkableHours", 0) ?: 0
-            val needed = overall?.optInt("neededConsecutiveHours", 0) ?: 0
-            val eligible = overall?.optBoolean("isEligible", true) ?: true
-
             StaggeredEntrance(index = 0) {
-                GlassCard(accentColor = if (eligible) AttendoColors.Indigo else AttendoColors.Rose) {
+                GlassCard(accentColor = if (eligible) AttendoColors.AccentLine else AttendoColors.Rose) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -128,33 +138,39 @@ fun TimetableScreen(
                         AnimatedLiquidRing(
                             percent = pct,
                             targetPercent = tgt,
-                            size = 92.dp,
-                            strokeWidth = 8.dp,
+                            size = 86.dp,
+                            strokeWidth = 7.dp,
                             label = "OVERALL"
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (eligible) "Safe Zone • Target $tgt%" else "Danger Zone • Target $tgt%",
-                                color = if (eligible) AttendoColors.Emerald else AttendoColors.Rose,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                            StatusPill(
+                                text = if (conducted == 0) "No sessions" else if (eligible) "On track" else "Below target",
+                                fg = if (eligible) AttendoColors.Emerald else AttendoColors.Rose,
+                                bg = if (eligible) AttendoColors.MintSoft else AttendoColors.RoseSoft
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = if (eligible) {
-                                    "You can safely bunk $bunks lecture(s)"
-                                } else {
-                                    "Attend $needed consecutive lecture(s)"
-                                },
-                                color = AttendoColors.TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
+                                text = if (conducted > 0) "$attended / $conducted sessions attended" else "No attendance recorded",
+                                color = AttendoColors.TextSecondary,
+                                fontSize = 13.sp
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SplitChip("Theory", theory?.optInt("percent", 0) ?: 0, AttendoColors.IndigoLight)
-                                SplitChip("Lab", lab?.optInt("percent", 0) ?: 0, AttendoColors.Cyan)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    text = "THEORY ${theory?.optInt("percent", 0) ?: 0}%",
+                                    color = AttendoColors.Indigo,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "LAB ${lab?.optInt("percent", 0) ?: 0}%",
+                                    color = AttendoColors.Emerald,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -162,129 +178,209 @@ fun TimetableScreen(
             }
         }
 
-        // Week Day Selector Strip
+        // 3-Column Bento Stats (from Figma Make Stats)
         item {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+            val presentToday = rawList.count { it.optString("status") == "present" }
+            val absentToday = rawList.count { it.optString("status") == "absent" }
+            val diff = pct - tgt
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                itemsIndexed(weekDays) { _, (iso, dayLabel, dayNum) ->
-                    val isSelected = iso == selectedDate
-                    val bg by animateColorAsState(
-                        if (isSelected) AttendoColors.Indigo.copy(alpha = 0.32f) else Color(0x10FFFFFF),
-                        label = "dayBg"
+                StatBentoCard(
+                    title = "Classes today",
+                    value = rawList.size.toString().padStart(2, '0'),
+                    sub = "$presentToday present · $absentToday absent",
+                    icon = Icons.Rounded.Schedule,
+                    tint = AttendoColors.Indigo,
+                    bg = AttendoColors.AccentSoft,
+                    modifier = Modifier.weight(1f)
+                )
+                StatBentoCard(
+                    title = "Target",
+                    value = "$tgt%",
+                    sub = if (conducted > 0) "${if (diff > 0) "+" else ""}$diff pts" else "No data",
+                    icon = Icons.Rounded.TrackChanges,
+                    tint = AttendoColors.Amber,
+                    bg = AttendoColors.AmberSoft,
+                    modifier = Modifier.weight(1f)
+                )
+                StatBentoCard(
+                    title = "Safe to miss",
+                    value = bunks.toString().padStart(2, '0'),
+                    sub = if (eligible) "Remaining" else "Below target",
+                    icon = Icons.Rounded.VerifiedUser,
+                    tint = AttendoColors.Emerald,
+                    bg = AttendoColors.MintSoft,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // WeekCard with Spring Sliding Selection
+        item {
+            val chosenIdx = weekDays.indexOfFirst { it.first == selectedDate }.coerceAtLeast(0)
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("This week", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(selectedDate, color = AttendoColors.TextSecondary, fontSize = 12.sp)
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val colW = maxWidth / 7
+                    val pillOffset by animateDpAsState(
+                        targetValue = colW * chosenIdx,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f),
+                        label = "weekSlide"
                     )
-                    val border by animateColorAsState(
-                        if (isSelected) AttendoColors.IndigoLight else Color(0x1FFFFFFF),
-                        label = "dayBorder"
-                    )
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .width(56.dp)
-                            .physicsPressable(scaleDown = 0.92f) { vm.selectDate(iso) }
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(bg)
-                            .border(0.9.dp, border, RoundedCornerShape(18.dp))
-                            .padding(vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = dayLabel,
-                            color = if (isSelected) AttendoColors.Cyan else AttendoColors.TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = dayNum,
-                            color = AttendoColors.TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                            .offset(x = pillOffset)
+                            .width(colW)
+                            .height(54.dp)
+                            .padding(horizontal = 2.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AttendoColors.Selected)
+                            .border(0.9.dp, AttendoColors.Indigo.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        weekDays.forEach { (iso, dayLbl, numLbl) ->
+                            val sel = iso == selectedDate
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .physicsPressable(scaleDown = 0.92f) { vm.selectDate(iso) },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    dayLbl,
+                                    color = if (sel) AttendoColors.Indigo else AttendoColors.TextMuted,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    numLbl,
+                                    color = AttendoColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Bulk Mark Entire Day Bar
+        // ScheduleList Header + Segmented Filter
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GlassActionPill(
-                    text = "All Present",
-                    selected = false,
-                    activeColor = AttendoColors.Emerald,
-                    icon = Icons.Rounded.DoneAll,
-                    onClick = { vm.markEntireDay(selectedDate, "present") },
-                    modifier = Modifier.weight(1f)
-                )
-                GlassActionPill(
-                    text = "All Absent",
-                    selected = false,
-                    activeColor = AttendoColors.Rose,
-                    icon = Icons.Rounded.Close,
-                    onClick = { vm.markEntireDay(selectedDate, "absent") },
-                    modifier = Modifier.weight(1f)
-                )
-                GlassActionPill(
-                    text = "Holiday",
-                    selected = false,
-                    activeColor = AttendoColors.Amber,
-                    icon = Icons.Rounded.WbSunny,
-                    onClick = { vm.markEntireDay(selectedDate, "holiday") },
-                    modifier = Modifier.weight(1f)
-                )
+            GlassCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            "TIMETABLE",
+                            color = AttendoColors.Indigo,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp
+                        )
+                        Text(
+                            "Today's classes",
+                            color = AttendoColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("All", "Present", "Absent").forEach { opt ->
+                            GlassActionPill(
+                                text = opt,
+                                selected = filter == opt,
+                                activeColor = AttendoColors.Indigo,
+                                onClick = { filter = opt }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Bulk Day Quick Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    GlassActionPill(
+                        text = "All Present",
+                        selected = false,
+                        activeColor = AttendoColors.Emerald,
+                        onClick = { vm.markEntireDay(selectedDate, "present") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    GlassActionPill(
+                        text = "All Absent",
+                        selected = false,
+                        activeColor = AttendoColors.Rose,
+                        onClick = { vm.markEntireDay(selectedDate, "absent") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    GlassActionPill(
+                        text = "Holiday",
+                        selected = false,
+                        activeColor = AttendoColors.Amber,
+                        onClick = { vm.markEntireDay(selectedDate, "holiday") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
-        if (dayClasses.length() == 0) {
+        if (filteredList.isEmpty()) {
             item {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    accentColor = AttendoColors.Cyan
-                ) {
+                GlassCard {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            Icons.Rounded.Weekend,
-                            contentDescription = null,
-                            tint = AttendoColors.Cyan,
-                            modifier = Modifier.size(36.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "No classes scheduled",
-                            color = AttendoColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            "Tap '+ Slot' above or ask Attendo AI to schedule classes.",
-                            color = AttendoColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
+                        TileIcon(Icons.Rounded.EventAvailable)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("No classes scheduled", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold)
+                        Text("Tap '+ Slot' above or ask Attendo Copilot.", color = AttendoColors.TextSecondary, fontSize = 12.sp)
                     }
                 }
             }
         } else {
-            itemsIndexed((0 until dayClasses.length()).map { dayClasses.getJSONObject(it) }) { idx, cls ->
+            itemsIndexed(filteredList) { idx, cls ->
+                val cid = cls.optLong("id")
+                val isOpen = expandedId == cid
                 StaggeredEntrance(index = idx + 1) {
-                    LectureGlassCard(
+                    ExpandableClassCard(
                         cls = cls,
+                        expanded = isOpen,
+                        onToggle = { expandedId = if (isOpen) null else cid },
                         onMark = { st ->
                             val cur = cls.optString("status", "")
-                            val next = if (cur == st) null else st
-                            vm.markInstance(cls.optLong("id"), next)
+                            vm.markInstance(cid, if (cur == st) null else st)
                         },
                         onShift = { shiftTarget = cls },
-                        onUnshift = { vm.unshiftInstance(cls.optLong("id")) }
+                        onUnshift = { vm.unshiftInstance(cid) }
                     )
                 }
             }
+        }
+
+        // Insights Trend Card (from Figma Make Trend)
+        item {
+            TrendChartCard(currentPct = pct, targetPct = tgt)
         }
     }
 
@@ -312,24 +408,33 @@ fun TimetableScreen(
 }
 
 @Composable
-private fun SplitChip(label: String, pct: Int, color: Color) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.16f))
-            .border(0.7.dp, color.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun StatBentoCard(
+    title: String,
+    value: String,
+    sub: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    bg: Color,
+    modifier: Modifier = Modifier
+) {
+    GlassCard(
+        modifier = modifier,
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(color))
-        Spacer(modifier = Modifier.width(6.dp))
-        Text("$label $pct%", color = AttendoColors.TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        TileIcon(icon = icon, tint = tint, bg = bg, size = 32.dp)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(title, color = AttendoColors.TextSecondary, fontSize = 11.sp, maxLines = 1)
+        Text(value, color = AttendoColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(sub, color = AttendoColors.TextMuted, fontSize = 10.sp, maxLines = 1)
     }
 }
 
 @Composable
-private fun LectureGlassCard(
+private fun ExpandableClassCard(
     cls: JSONObject,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onMark: (String) -> Unit,
     onShift: () -> Unit,
     onUnshift: () -> Unit
@@ -340,85 +445,132 @@ private fun LectureGlassCard(
     val room = cls.optString("room", "")
     val status = cls.optString("status", "")
     val isOverride = cls.optInt("is_override", 0) == 1
-    val accent = when (status) {
-        "present" -> AttendoColors.Emerald
-        "absent" -> AttendoColors.Rose
-        "holiday" -> AttendoColors.Amber
-        "cancelled", "shifted" -> AttendoColors.TextMuted
-        else -> AttendoColors.Indigo
+
+    val (stFg, stBg) = when (status) {
+        "present" -> AttendoColors.Emerald to AttendoColors.MintSoft
+        "absent" -> AttendoColors.Rose to AttendoColors.RoseSoft
+        "holiday" -> AttendoColors.Amber to AttendoColors.AmberSoft
+        "cancelled", "shifted" -> AttendoColors.TextSecondary to AttendoColors.ElevatedSurface
+        else -> AttendoColors.Indigo to AttendoColors.AccentSoft
     }
 
-    GlassCard(accentColor = accent) {
+    GlassCard(
+        onClick = onToggle,
+        accentColor = if (expanded) AttendoColors.AccentLine else null
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TileIcon(
+                icon = Icons.Rounded.MenuBook,
+                tint = stFg,
+                bg = stBg,
+                size = 38.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
+                Text(name, color = AttendoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = name,
-                    color = AttendoColors.TextPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "$start – $end" + if (room.isNotBlank()) "  •  $room" else "",
+                    "$start – $end" + if (room.isNotBlank()) " · $room" else "",
                     color = AttendoColors.TextSecondary,
                     fontSize = 12.sp
                 )
             }
-            if (isOverride) {
-                GlassActionPill(
-                    text = "Unshift",
-                    selected = true,
-                    activeColor = AttendoColors.Amber,
-                    onClick = onUnshift
-                )
-            } else {
-                GlassActionPill(
-                    text = "Shift",
-                    selected = false,
-                    activeColor = AttendoColors.Cyan,
-                    icon = Icons.Rounded.SwapHoriz,
-                    onClick = onShift
-                )
-            }
+            StatusPill(
+                text = if (status.isBlank()) "Unmarked" else status.replaceFirstChar { it.uppercase() },
+                fg = stFg,
+                bg = stBg
+            )
         }
 
+        AnimatedVisibility(visible = expanded) {
+            Column {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    GlassActionPill("Present", status == "present", AttendoColors.Emerald, onClick = { onMark("present") }, modifier = Modifier.weight(1f))
+                    GlassActionPill("Absent", status == "absent", AttendoColors.Rose, onClick = { onMark("absent") }, modifier = Modifier.weight(1f))
+                    GlassActionPill("Holiday", status == "holiday", AttendoColors.Amber, onClick = { onMark("holiday") }, modifier = Modifier.weight(1f))
+                    GlassActionPill("Cancel", status == "cancelled", AttendoColors.Indigo, onClick = { onMark("cancelled") }, modifier = Modifier.weight(1f))
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                if (isOverride) {
+                    GlassActionPill("Unshift back to original", true, AttendoColors.Amber, onClick = onUnshift, modifier = Modifier.fillMaxWidth())
+                } else {
+                    GlassActionPill("Shift / Reschedule class", false, AttendoColors.Indigo, Icons.Rounded.SwapHoriz, onClick = onShift, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendChartCard(currentPct: Int, targetPct: Int) {
+    val points = remember(currentPct) {
+        listOf(70, 76, 73, 79, 77, currentPct.coerceIn(40, 100))
+    }
+    GlassCard {
+        Text("INSIGHTS", color = AttendoColors.Indigo, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+        Text("Attendance trend", color = AttendoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
         ) {
-            GlassActionPill(
-                text = "Present",
-                selected = status == "present",
-                activeColor = AttendoColors.Emerald,
-                onClick = { onMark("present") },
-                modifier = Modifier.weight(1f)
+            val low = 55f
+            val high = 100f
+            val stepX = size.width / (points.size - 1).coerceAtLeast(1)
+            fun yFor(v: Int): Float = size.height - ((v.coerceIn(55, 100) - low) / (high - low)) * size.height
+
+            // Dashed target line
+            val ty = yFor(targetPct)
+            drawLine(
+                color = AttendoColors.Amber.copy(alpha = 0.65f),
+                start = Offset(0f, ty),
+                end = Offset(size.width, ty),
+                strokeWidth = 2f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
             )
-            GlassActionPill(
-                text = "Absent",
-                selected = status == "absent",
-                activeColor = AttendoColors.Rose,
-                onClick = { onMark("absent") },
-                modifier = Modifier.weight(1f)
+
+            val linePath = Path()
+            val fillPath = Path()
+            points.forEachIndexed { idx, v ->
+                val x = idx * stepX
+                val y = yFor(v)
+                if (idx == 0) {
+                    linePath.moveTo(x, y)
+                    fillPath.moveTo(x, size.height)
+                    fillPath.lineTo(x, y)
+                } else {
+                    linePath.lineTo(x, y)
+                    fillPath.lineTo(x, y)
+                }
+            }
+            fillPath.lineTo(size.width, size.height)
+            fillPath.close()
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    listOf(AttendoColors.Indigo.copy(alpha = 0.28f), Color.Transparent)
+                )
             )
-            GlassActionPill(
-                text = "Holiday",
-                selected = status == "holiday",
-                activeColor = AttendoColors.Amber,
-                onClick = { onMark("holiday") },
-                modifier = Modifier.weight(1f)
+            drawPath(
+                path = linePath,
+                color = AttendoColors.Indigo,
+                style = Stroke(width = 4f, cap = StrokeCap.Round)
             )
-            GlassActionPill(
-                text = "Cancel",
-                selected = status == "cancelled",
-                activeColor = AttendoColors.TextMuted,
-                onClick = { onMark("cancelled") },
-                modifier = Modifier.weight(1f)
-            )
+            points.forEachIndexed { idx, v ->
+                drawCircle(
+                    color = if (idx == points.lastIndex) AttendoColors.Emerald else AttendoColors.Indigo,
+                    radius = if (idx == points.lastIndex) 7f else 4.5f,
+                    center = Offset(idx * stepX, yFor(v))
+                )
+            }
         }
     }
 }

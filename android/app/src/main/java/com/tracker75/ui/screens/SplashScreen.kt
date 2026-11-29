@@ -1,6 +1,7 @@
 package com.tracker75.ui.screens
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -8,8 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,18 +20,18 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun CyberSplashScreen(onFinished: () -> Unit) {
-    val scale = remember { Animatable(0.6f) }
+    val scale = remember { Animatable(0.65f) }
     val alpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         scale.animateTo(
             targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.58f, stiffness = 260f)
+            animationSpec = spring(dampingRatio = 0.65f, stiffness = 260f)
         )
     }
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, tween(380))
-        delay(950)
+        alpha.animateTo(1f, tween(340))
+        delay(850)
         onFinished()
     }
 
@@ -46,7 +47,7 @@ fun CyberSplashScreen(onFinished: () -> Unit) {
                 this.alpha = alpha.value
             }
         ) {
-            ShieldALogo(size = 92.dp)
+            ShieldALogo(size = 88.dp)
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "ATTENDO",
@@ -55,17 +56,19 @@ fun CyberSplashScreen(onFinished: () -> Unit) {
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 4.sp
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Surface(
-                color = Color(0x186366F1),
-                shape = RoundedCornerShape(20.dp)
+                color = AttendoColors.AccentSoft,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.border(0.9.dp, AttendoColors.AccentLine, RoundedCornerShape(20.dp))
             ) {
                 Text(
-                    text = "v11.0.0 • FIGMA EDITORIAL GLASS",
-                    color = AttendoColors.Cyan,
+                    text = "v12.0.0 • FIGMA MAKE EDITION",
+                    color = AttendoColors.Indigo,
+                    fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
+                    letterSpacing = 1.1.sp,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )
             }

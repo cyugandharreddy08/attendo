@@ -7,9 +7,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -35,17 +34,14 @@ import androidx.compose.ui.unit.sp
 import com.tracker75.ui.theme.AttendoColors
 
 object GlassMotion {
+    // Matches motion.js spring physics
     val BouncySpring = spring<Float>(
-        dampingRatio = 0.62f,
-        stiffness = 420f
+        dampingRatio = 0.72f,
+        stiffness = 380f
     )
     val SnappySpring = spring<Float>(
-        dampingRatio = 0.78f,
-        stiffness = 560f
-    )
-    val FluidSpring = spring<Float>(
-        dampingRatio = 0.86f,
-        stiffness = 280f
+        dampingRatio = 0.80f,
+        stiffness = 460f
     )
 }
 
@@ -86,46 +82,109 @@ fun Modifier.physicsPressable(
 
 @Composable
 fun AuroraBackdrop(modifier: Modifier = Modifier) {
-    val infinite = rememberInfiniteTransition(label = "aurora")
-    val drift by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(14000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "auroraDrift"
-    )
-
+    // Exact Figma Make radial wash: #261d39 at top -> #0b0b11
     Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(AttendoColors.ObsidianCanvas)
-        val w = size.width
-        val h = size.height
-
+        drawRect(AttendoColors.BottomWash)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(
-                    AttendoColors.Indigo.copy(alpha = 0.16f),
-                    Color.Transparent
-                ),
-                center = Offset(w * (0.2f + 0.12f * drift), h * 0.12f),
-                radius = w * 0.85f
+                colors = listOf(AttendoColors.TopWash, Color.Transparent),
+                center = Offset(size.width * 0.5f, 0f),
+                radius = size.height * 0.65f
             ),
-            radius = w * 0.85f,
-            center = Offset(w * (0.2f + 0.12f * drift), h * 0.12f)
+            radius = size.height * 0.65f,
+            center = Offset(size.width * 0.5f, 0f)
         )
+    }
+}
 
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    AttendoColors.Cyan.copy(alpha = 0.09f),
-                    Color.Transparent
-                ),
-                center = Offset(w * (0.85f - 0.1f * drift), h * 0.45f),
-                radius = w * 0.75f
-            ),
-            radius = w * 0.75f,
-            center = Offset(w * (0.85f - 0.1f * drift), h * 0.45f)
+@Composable
+fun PageHeading(
+    label: String,
+    title: String,
+    detail: String,
+    action: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label.uppercase(),
+                color = AttendoColors.Indigo,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.0.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                color = AttendoColors.TextPrimary,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.6).sp
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = detail,
+                color = AttendoColors.TextSecondary,
+                fontSize = 13.sp
+            )
+        }
+        if (action != null) {
+            Spacer(modifier = Modifier.width(12.dp))
+            action()
+        }
+    }
+}
+
+@Composable
+fun TileIcon(
+    icon: ImageVector,
+    tint: Color = AttendoColors.Indigo,
+    bg: Color = AttendoColors.AccentSoft,
+    size: Dp = 40.dp
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .border(0.8.dp, tint.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(size * 0.52f)
+        )
+    }
+}
+
+@Composable
+fun StatusPill(
+    text: String,
+    fg: Color,
+    bg: Color
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .border(0.8.dp, fg.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(fg))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
@@ -133,34 +192,21 @@ fun AuroraBackdrop(modifier: Modifier = Modifier) {
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
+    cornerRadius: Dp = 20.dp,
     accentColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            accentColor?.copy(alpha = 0.14f) ?: AttendoColors.GlassTop,
-            AttendoColors.GlassMid,
-            AttendoColors.GlassBottom
-        )
-    )
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            accentColor?.copy(alpha = 0.45f) ?: AttendoColors.GlassBorderTop,
-            AttendoColors.GlassBorderBottom
-        )
-    )
+    val bg = AttendoColors.DeepSurface
+    val border = accentColor?.copy(alpha = 0.45f) ?: AttendoColors.Line
 
     val baseModifier = modifier
-        .then(
-            if (onClick != null) Modifier.physicsPressable(onClick = onClick) else Modifier
-        )
+        .then(if (onClick != null) Modifier.physicsPressable(onClick = onClick) else Modifier)
         .clip(shape)
-        .background(bgBrush, shape)
-        .border(0.85.dp, borderBrush, shape)
+        .background(bg, shape)
+        .border(1.dp, border, shape)
         .padding(contentPadding)
 
     Column(modifier = baseModifier, content = content)
@@ -173,14 +219,14 @@ fun StaggeredEntrance(
 ) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay((index.coerceAtMost(8) * 32).toLong())
+        kotlinx.coroutines.delay((index.coerceAtMost(8) * 28).toLong())
         visible = true
     }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(260)) + slideInVertically(
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
-            initialOffsetY = { it / 5 }
+        enter = fadeIn(tween(220)) + slideInVertically(
+            animationSpec = spring(dampingRatio = 0.80f, stiffness = 340f),
+            initialOffsetY = { it / 6 }
         )
     ) {
         content()
@@ -200,15 +246,11 @@ fun AnimatedLiquidRing(
     LaunchedEffect(clamped) {
         animProgress.animateTo(
             targetValue = clamped / 100f,
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = 220f)
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 200f)
         )
     }
 
-    val ringColor = when {
-        clamped >= targetPercent -> AttendoColors.Emerald
-        clamped >= targetPercent - 10 -> AttendoColors.Amber
-        else -> AttendoColors.Rose
-    }
+    val ringColor = if (clamped >= targetPercent) AttendoColors.Emerald else AttendoColors.Rose
 
     Box(
         modifier = Modifier.size(size),
@@ -220,7 +262,7 @@ fun AnimatedLiquidRing(
             val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
 
             drawArc(
-                color = Color(0x1FFFFFFF),
+                color = AttendoColors.Line,
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -228,11 +270,8 @@ fun AnimatedLiquidRing(
                 size = arcSize,
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
-
             drawArc(
-                brush = Brush.sweepGradient(
-                    colors = listOf(ringColor.copy(alpha = 0.65f), ringColor, AttendoColors.Cyan)
-                ),
+                color = ringColor,
                 startAngle = -90f,
                 sweepAngle = 360f * animProgress.value,
                 useCenter = false,
@@ -241,20 +280,19 @@ fun AnimatedLiquidRing(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
         }
-
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "${(animProgress.value * 100).toInt()}%",
                 color = AttendoColors.TextPrimary,
-                fontSize = if (size >= 80.dp) 18.sp else 13.sp,
+                fontSize = if (size >= 80.dp) 19.sp else 13.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             if (label != null) {
                 Text(
                     text = label,
                     color = AttendoColors.TextSecondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp
                 )
             }
         }
@@ -270,17 +308,17 @@ fun GlassActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    val bg = if (selected) activeColor.copy(alpha = 0.24f) else Color(0x0DFFFFFF)
-    val border = if (selected) activeColor.copy(alpha = 0.75f) else Color(0x1EFFFFFF)
-    val fg = if (selected) Color.White else AttendoColors.TextSecondary
+    val shape = RoundedCornerShape(12.dp)
+    val bg = if (selected) activeColor.copy(alpha = 0.22f) else AttendoColors.ElevatedSurface
+    val border = if (selected) activeColor.copy(alpha = 0.7f) else AttendoColors.Line
+    val fg = if (selected) activeColor else AttendoColors.TextSecondary
 
     Row(
         modifier = modifier
-            .physicsPressable(scaleDown = 0.93f, onClick = onClick)
+            .physicsPressable(scaleDown = 0.94f, onClick = onClick)
             .clip(shape)
             .background(bg, shape)
-            .border(0.85.dp, border, shape)
+            .border(0.9.dp, border, shape)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -292,7 +330,7 @@ fun GlassActionPill(
                 tint = fg,
                 modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(5.dp))
         }
         Text(
             text = text,
@@ -323,16 +361,15 @@ fun ShieldALogo(size: Dp = 64.dp) {
         drawPath(
             path = shield,
             brush = Brush.linearGradient(
-                colors = listOf(AttendoColors.Indigo, AttendoColors.Violet, AttendoColors.Cyan)
+                colors = listOf(AttendoColors.Selected, AttendoColors.Indigo)
             )
         )
         drawPath(
             path = shield,
-            color = Color(0x66FFFFFF),
+            color = AttendoColors.Indigo.copy(alpha = 0.65f),
             style = Stroke(width = w * 0.035f, join = StrokeJoin.Round)
         )
 
-        // Classic 'A' glyph
         val letterA = Path().apply {
             moveTo(w * 0.50f, h * 0.26f)
             lineTo(w * 0.30f, h * 0.72f)
@@ -343,9 +380,9 @@ fun ShieldALogo(size: Dp = 64.dp) {
             lineTo(w * 0.70f, h * 0.72f)
             close()
         }
-        drawPath(path = letterA, color = Color.White)
+        drawPath(path = letterA, color = AttendoColors.TextPrimary)
         drawLine(
-            color = AttendoColors.Indigo,
+            color = AttendoColors.Selected,
             start = Offset(w * 0.45f, h * 0.52f),
             end = Offset(w * 0.55f, h * 0.52f),
             strokeWidth = w * 0.05f

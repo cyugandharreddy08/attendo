@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tracker75.ui.components.GlassActionPill
 import com.tracker75.ui.components.GlassCard
+import com.tracker75.ui.components.PageHeading
 import com.tracker75.ui.components.StaggeredEntrance
 import com.tracker75.ui.theme.AttendoColors
 import com.tracker75.viewmodel.AttendoViewModel
@@ -36,23 +37,20 @@ fun TodoScreen(vm: AttendoViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Tasks", color = AttendoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("${list.size} task(s)", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+            PageHeading(
+                label = "DEADLINES & REMINDERS",
+                title = "Tasks",
+                detail = "${list.size} task(s) tracked",
+                action = {
+                    GlassActionPill(
+                        text = "New Task",
+                        selected = true,
+                        activeColor = AttendoColors.Selected,
+                        icon = Icons.Rounded.Add,
+                        onClick = { showAddDialog = true }
+                    )
                 }
-                GlassActionPill(
-                    text = "New Task",
-                    selected = true,
-                    activeColor = AttendoColors.Indigo,
-                    icon = Icons.Rounded.Add,
-                    onClick = { showAddDialog = true }
-                )
-            }
+            )
         }
 
         if (list.isEmpty()) {

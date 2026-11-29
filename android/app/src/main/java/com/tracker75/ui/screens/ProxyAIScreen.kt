@@ -12,20 +12,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.RestoreFromTrash
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tracker75.ui.components.GlassActionPill
 import com.tracker75.ui.components.GlassCard
+import com.tracker75.ui.components.PageHeading
+import com.tracker75.ui.components.TileIcon
 import com.tracker75.ui.components.physicsPressable
 import com.tracker75.ui.theme.AttendoColors
 import com.tracker75.viewmodel.AttendoViewModel
@@ -40,11 +41,9 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
 
     val quickPrompts = listOf(
         "What is my attendance?",
-        "Recover deleted class",
-        "Mark all classes present today",
-        "What if I bunk tomorrow?",
-        "Show recovery vault",
-        "When am I free today?"
+        "How many can I miss?",
+        "Mark all present",
+        "Recover a subject"
     )
 
     LaunchedEffect(messages.size) {
@@ -56,76 +55,40 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = 86.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 14.dp, bottom = 84.dp)
     ) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(listOf(AttendoColors.Indigo, AttendoColors.Cyan))
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        "Attendo Copilot",
-                        color = AttendoColors.TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        "Groq Live + Rust Distillation Engine",
-                        color = AttendoColors.Emerald,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
+        PageHeading(
+            label = "WORKSPACE ASSISTANT",
+            title = "Attendo Copilot",
+            detail = "Groq Live + Rust Distillation · Full app control"
+        )
 
-        // Quick Prompt Chips
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Quick Suggestion Chips
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(quickPrompts) { qp ->
                 GlassActionPill(
                     text = qp,
                     selected = false,
-                    activeColor = AttendoColors.Cyan,
-                    icon = if (qp.contains("Recover")) Icons.Rounded.RestoreFromTrash else Icons.Rounded.Bolt,
+                    activeColor = AttendoColors.Indigo,
+                    icon = Icons.Rounded.NorthEast,
                     onClick = { vm.sendAiChat(qp) }
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Chat List
+        // Transcript
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(messages, key = { it.id }) { msg ->
@@ -133,30 +96,24 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
             }
             if (aiLoading) {
                 item {
-                    GlassCard(
-                        cornerRadius = 18.dp,
-                        accentColor = AttendoColors.Indigo,
-                        contentPadding = PaddingValues(12.dp)
-                    ) {
-                        Text(
-                            "Thinking on-device...",
-                            color = AttendoColors.Cyan,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    GlassCard(cornerRadius = 16.dp, contentPadding = PaddingValues(12.dp)) {
+                        Text("COPILOT", color = AttendoColors.Indigo, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text("Thinking...", color = AttendoColors.TextSecondary, fontSize = 13.sp)
                     }
                 }
             }
         }
 
-        // Floating Glass Input Bar
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Compose Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0x22FFFFFF))
-                .border(0.85.dp, AttendoColors.GlassBorderTop, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(22.dp))
+                .background(AttendoColors.DeepSurface)
+                .border(1.dp, AttendoColors.Line, RoundedCornerShape(22.dp))
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -165,7 +122,7 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
                 onValueChange = { prompt = it },
                 placeholder = {
                     Text(
-                        "Ask Attendo Copilot — control anything or recover data...",
+                        "Ask about your attendance…",
                         color = AttendoColors.TextMuted,
                         fontSize = 13.sp
                     )
@@ -183,7 +140,7 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
             )
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .physicsPressable(scaleDown = 0.88f) {
                         if (prompt.isNotBlank()) {
                             vm.sendAiChat(prompt)
@@ -191,15 +148,13 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
                         }
                     }
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(listOf(AttendoColors.Indigo, AttendoColors.Cyan))
-                    ),
+                    .background(AttendoColors.Selected),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.AutoMirrored.Rounded.Send,
                     contentDescription = "Send",
-                    tint = Color.White,
+                    tint = AttendoColors.TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -215,11 +170,18 @@ private fun ChatBubble(msg: ChatMsg) {
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
         GlassCard(
-            cornerRadius = 20.dp,
-            accentColor = if (isUser) AttendoColors.Indigo else null,
+            cornerRadius = 18.dp,
+            accentColor = if (isUser) AttendoColors.AccentLine else null,
             contentPadding = PaddingValues(14.dp),
             modifier = Modifier.widthIn(max = 330.dp)
         ) {
+            Text(
+                text = if (isUser) "YOU" else "COPILOT",
+                color = if (isUser) AttendoColors.Indigo else AttendoColors.Emerald,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp
+            )
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = msg.content.replace("**", "").replace("### ", ""),
                 color = AttendoColors.TextPrimary,
@@ -233,30 +195,16 @@ private fun ChatBubble(msg: ChatMsg) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(AttendoColors.Emerald.copy(alpha = 0.16f))
-                        .border(0.8.dp, AttendoColors.Emerald.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .background(AttendoColors.MintSoft)
+                        .border(0.8.dp, AttendoColors.Emerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                         .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Rounded.Bolt,
-                        contentDescription = null,
-                        tint = AttendoColors.Emerald,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    TileIcon(Icons.Rounded.AutoAwesome, tint = AttendoColors.Emerald, bg = AttendoColors.MintSoft, size = 32.dp)
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
-                        Text(
-                            card.optString("title"),
-                            color = AttendoColors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            card.optString("description"),
-                            color = AttendoColors.TextSecondary,
-                            fontSize = 11.sp
-                        )
+                        Text(card.optString("title"), color = AttendoColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(card.optString("description"), color = AttendoColors.TextSecondary, fontSize = 11.sp)
                     }
                 }
             }

@@ -10,39 +10,53 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/**
+ * Exact color & typography tokens exported from Figma Make (src.zip -> styles.css)
+ */
 object AttendoColors {
-    val ObsidianCanvas = Color(0xFF080A10)
-    val DeepSurface = Color(0xFF101420)
-    val ElevatedSurface = Color(0xFF171C2E)
+    val ObsidianCanvas = Color(0xFF101017)
+    val TopWash = Color(0xFF261D39)
+    val BottomWash = Color(0xFF0B0B11)
 
-    // True multi-stop glassmorphism tokens (from Figma Midnight Editorial Glass)
-    val GlassTop = Color(0x22171C2E)
-    val GlassMid = Color(0xB8171C2E)
-    val GlassBottom = Color(0x9E101420)
-    val GlassBorderTop = Color(0x38F8FAFC)
-    val GlassBorderBottom = Color(0x10F8FAFC)
+    val DeepSurface = Color(0xFF191A24)
+    val ElevatedSurface = Color(0xFF202131)
+    val Line = Color(0xFF303143)
 
-    // Refined Figma Midnight Editorial Palette
-    val Indigo = Color(0xFF6D5DF6)
-    val IndigoLight = Color(0xFF8B7FF9)
-    val Violet = Color(0xFFA855F7)
-    val Cyan = Color(0xFF22D3EE)
-    val Emerald = Color(0xFF10B981)
-    val Amber = Color(0xFFF59E0B)
-    val Rose = Color(0xFFF43F5E)
+    // Ink
+    val TextPrimary = Color(0xFFF1EEF9)
+    val TextSecondary = Color(0xFFABACC1)
+    val TextMuted = Color(0xFF7B7D94)
 
-    // Typography
-    val TextPrimary = Color(0xFFF8FAFC)
-    val TextSecondary = Color(0xFF94A3B8)
-    val TextMuted = Color(0xFF64748B)
+    // Lavender Accent & Semantic Pastels
+    val Indigo = Color(0xFFC5B2FF)        // --accent
+    val IndigoLight = Color(0xFFC5B2FF)
+    val AccentSoft = Color(0xFF33294B)    // --accent-soft
+    val AccentLine = Color(0xFF574477)    // --accent-line
+    val Selected = Color(0xFF58428C)      // --selected
+
+    val Cyan = Color(0xFFC5B2FF)
+    val Emerald = Color(0xFF92E2BD)       // --mint
+    val MintSoft = Color(0xFF1D342E)      // --mint-soft
+    val Amber = Color(0xFFEFCC94)         // --amber
+    val AmberSoft = Color(0xFF342B24)     // --amber-soft
+    val Rose = Color(0xFFF5ABBC)          // --rose
+    val RoseSoft = Color(0xFF38252F)      // --rose-soft
+    val Violet = Color(0xFFC5B2FF)
+
+    // Compatibility tokens
+    val GlassTop = Color(0xFF202131)
+    val GlassMid = Color(0xFF191A24)
+    val GlassBottom = Color(0xFF191A24)
+    val GlassBorderTop = Color(0xFF303143)
+    val GlassBorderBottom = Color(0xFF303143)
 }
 
 private val AttendoDarkScheme = darkColorScheme(
-    primary = AttendoColors.IndigoLight,
-    onPrimary = Color.White,
-    secondary = AttendoColors.Cyan,
+    primary = AttendoColors.Indigo,
+    onPrimary = AttendoColors.ObsidianCanvas,
+    secondary = AttendoColors.Emerald,
     onSecondary = AttendoColors.ObsidianCanvas,
-    tertiary = AttendoColors.Emerald,
+    tertiary = AttendoColors.Amber,
     background = AttendoColors.ObsidianCanvas,
     surface = AttendoColors.DeepSurface,
     surfaceVariant = AttendoColors.ElevatedSurface,
@@ -50,21 +64,21 @@ private val AttendoDarkScheme = darkColorScheme(
     onSurface = AttendoColors.TextPrimary,
     onSurfaceVariant = AttendoColors.TextSecondary,
     error = AttendoColors.Rose,
-    outline = AttendoColors.GlassBorderTop
+    outline = AttendoColors.Line
 )
 
 val AttendoTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 32.sp,
+        fontSize = 34.sp,
         letterSpacing = (-0.8).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
+        fontSize = 24.sp,
         letterSpacing = (-0.4).sp,
         fontFeatureSettings = "tnum"
     ),
@@ -81,10 +95,10 @@ val AttendoTypography = Typography(
         lineHeight = 20.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.8.sp,
         fontFeatureSettings = "tnum"
     )
 )
