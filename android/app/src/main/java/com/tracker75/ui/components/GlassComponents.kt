@@ -45,6 +45,26 @@ object GlassMotion {
     )
 }
 
+val SUBJECT_COLOR_PALETTE = listOf(
+    "#C5B2FF", // Soft Lavender
+    "#92E2BD", // Mint Emerald
+    "#7CC4FA", // Glacier Sky
+    "#EFCC94", // Warm Amber
+    "#F5ABBC", // Coral Rose
+    "#A68EFF", // Electric Violet
+    "#2EE6A6", // Luminous Teal
+    "#FCA5A5"  // Sunset Peach
+)
+
+fun parseSubjectColor(hex: String?, fallback: Color = AttendoColors.Indigo): Color {
+    if (hex.isNullOrBlank()) return fallback
+    return try {
+        Color(android.graphics.Color.parseColor(hex.trim()))
+    } catch (_: Exception) {
+        fallback
+    }
+}
+
 fun Modifier.physicsPressable(
     enabled: Boolean = true,
     scaleDown: Float = 0.965f,

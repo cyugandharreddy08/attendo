@@ -3,17 +3,22 @@ package com.tracker75.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +42,7 @@ fun SubjectsScreen(
     var showSimDialog by remember { mutableStateOf(false) }
 
     val list = remember(subjects) { (0 until subjects.length()).map { subjects.getJSONObject(it) } }
+    val defaultNextColor = SUBJECT_COLOR_PALETTE[list.size % SUBJECT_COLOR_PALETTE.size]
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -47,7 +53,7 @@ fun SubjectsScreen(
             PageHeading(
                 label = "YOUR COURSES",
                 title = "Subjects",
-                detail = "See how your attendance is shaping up in each course.",
+                detail = "Each course carries its own signature color across your timetable.",
                 action = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GlassActionPill("Vault", false, AttendoColors.Amber, Icons.Rounded.Archive, onClick = onOpenVault)
@@ -65,7 +71,7 @@ fun SubjectsScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        TileIcon(Icons.Rounded.MenuBook)
+                        TileIcon(Icons.AutoMirrored.Rounded.MenuBook)
                         Spacer(modifier = Modifier.height(10.dp))
                         Text("No active subjects", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold)
                         Text("Add a subject or restore from the Recovery Vault.", color = AttendoColors.TextSecondary, fontSize = 12.sp)
@@ -84,6 +90,10 @@ fun SubjectsScreen(
                 val attended = metrics.optDouble("attendedHours", 0.0).toInt()
                 val conducted = metrics.optDouble("conductedHours", 0.0).toInt()
 
+                val subjColor = parseSubjectColor(
+                    subj.optString("color"),
+                    parseSubjectColor(SUBJECT_COLOR_PALETTE[idx % SUBJECT_COLOR_PALETTE.size])
+                )
                 val stFg = if (eligible) AttendoColors.Emerald else AttendoColors.Rose
                 val stBg = if (eligible) AttendoColors.MintSoft else AttendoColors.RoseSoft
                 val animRatio by animateFloatAsState(
@@ -93,13 +103,26 @@ fun SubjectsScreen(
                 )
 
                 StaggeredEntrance(index = idx) {
-                    GlassCard {
+                    GlassCard(accentColor = subjColor.copy(alpha = 0.75f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TileIcon(Icons.Rounded.MenuBook, tint = stFg, bg = stBg, size = 38.dp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TileIcon(
+                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    tint = subjColor,
+                                    bg = subjColor.copy(alpha = 0.18f),
+                                    size = 38.dp
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(subjColor)
+                                )
+                            }
                             StatusPill(
                                 text = if (eligible) "On track" else "Below target",
                                 fg = stFg,
@@ -121,7 +144,7 @@ fun SubjectsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            Text("$pct%", color = AttendoColors.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("$pct%", color = subjColor, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                             Text("$attended / $conducted sessions", color = AttendoColors.TextSecondary, fontSize = 12.sp)
                         }
 
@@ -138,7 +161,7 @@ fun SubjectsScreen(
                                     .fillMaxHeight()
                                     .fillMaxWidth(animRatio)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(stFg)
+                                    .background(subjColor)
                             )
                         }
 
@@ -155,7 +178,7 @@ fun SubjectsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                GlassActionPill("Edit", false, AttendoColors.Indigo, onClick = { editingSubject = subj })
+                                GlassActionPill("Edit", false, subjColor, onClick = { editingSubject = subj })
                                 GlassActionPill("Move to vault", false, AttendoColors.Rose, Icons.Rounded.Archive, onClick = { vm.deleteSubject(subj.optLong("id")) })
                             }
                         }
@@ -168,15 +191,16 @@ fun SubjectsScreen(
     if (showAddDialog || editingSubject != null) {
         SubjectFormDialog(
             existing = editingSubject,
+            defaultColor = defaultNextColor,
             onDismiss = {
                 showAddDialog = false
                 editingSubject = null
             },
-            onSave = { name, type, tgt, credits, pastAtt, pastTot ->
+            onSave = { name, colorHex, type, tgt, credits, pastAtt, pastTot ->
                 vm.addOrUpdateSubject(
                     id = editingSubject?.optLong("id"),
                     name = name,
-                    color = "#C5B2FF",
+                    color = colorHex,
                     targetPercent = tgt,
                     subjectType = type,
                     isFrozen = false,
@@ -198,10 +222,12 @@ fun SubjectsScreen(
 @Composable
 private fun SubjectFormDialog(
     existing: JSONObject?,
+    defaultColor: String,
     onDismiss: () -> Unit,
-    onSave: (String, String, Int, Int, Int, Int) -> Unit
+    onSave: (String, String, String, Int, Int, Int, Int) -> Unit
 ) {
     var name by remember { mutableStateOf(existing?.optString("name") ?: "") }
+    var colorHex by remember { mutableStateOf(existing?.optString("color")?.takeIf { it.isNotBlank() } ?: defaultColor) }
     var type by remember { mutableStateOf(existing?.optString("subject_type") ?: "theory") }
     var target by remember { mutableStateOf((existing?.optInt("target_percent") ?: 75).toString()) }
     var credits by remember { mutableStateOf((existing?.optInt("credits") ?: 3).toString()) }
@@ -219,8 +245,27 @@ private fun SubjectFormDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Subject Name") })
+                Text("Subject Color", color = AttendoColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(SUBJECT_COLOR_PALETTE) { _, hex ->
+                        val c = parseSubjectColor(hex)
+                        val selected = colorHex.equals(hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .physicsPressable(scaleDown = 0.88f) { colorHex = hex }
+                                .clip(CircleShape)
+                                .background(c)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) Color.White else Color(0x44FFFFFF),
+                                    shape = CircleShape
+                                )
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassActionPill("Theory", type == "theory", AttendoColors.Indigo, onClick = { type = "theory" }, modifier = Modifier.weight(1f))
                     GlassActionPill("Lab", type == "lab", AttendoColors.Emerald, onClick = { type = "lab" }, modifier = Modifier.weight(1f))
@@ -241,6 +286,7 @@ private fun SubjectFormDialog(
                     if (name.isNotBlank()) {
                         onSave(
                             name.trim(),
+                            colorHex,
                             type,
                             target.toIntOrNull() ?: 75,
                             credits.toIntOrNull() ?: 3,
