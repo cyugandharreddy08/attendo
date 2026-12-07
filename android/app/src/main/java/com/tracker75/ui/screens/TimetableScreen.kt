@@ -1,4 +1,4 @@
-package com.tracker75.ui.screens
+﻿package com.tracker75.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -6,10 +6,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -194,7 +196,7 @@ fun TimetableScreen(
                 StatBentoCard(
                     title = "Classes today",
                     value = rawList.size.toString().padStart(2, '0'),
-                    sub = "$presentToday present · $absentToday absent",
+                    sub = "$presentToday present Â· $absentToday absent",
                     icon = Icons.Rounded.Schedule,
                     tint = AttendoColors.Indigo,
                     bg = AttendoColors.AccentSoft,
@@ -374,86 +376,11 @@ fun TimetableScreen(
         }
 
         if (showFullWeekView) {
-            val allSlots = (0 until fullTimetable.length()).map { fullTimetable.getJSONObject(it) }
-            val weekOrder = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-            weekOrder.forEachIndexed { dIdx, dayName ->
-                val daySlots = allSlots.filter { it.optString("day_of_week").equals(dayName, ignoreCase = true) }
-                item(key = "full_day_$dayName") {
-                    StaggeredEntrance(index = dIdx) {
-                        GlassCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    dayName,
-                                    color = AttendoColors.TextPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "${daySlots.size} slot(s)",
-                                    color = AttendoColors.TextSecondary,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp
-                                )
-                            }
-                            if (daySlots.isEmpty()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("No classes scheduled", color = AttendoColors.TextMuted, fontSize = 12.sp)
-                            } else {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    daySlots.forEach { slot ->
-                                        val sColor = parseSubjectColor(slot.optString("subject_color"))
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(AttendoColors.ElevatedSurface)
-                                                .border(0.8.dp, sColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(4.dp)
-                                                    .height(32.dp)
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .background(sColor)
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    slot.optString("subject_name", "Subject"),
-                                                    color = AttendoColors.TextPrimary,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                val room = slot.optString("room", "")
-                                                Text(
-                                                    "${slot.optString("start_time")} – ${slot.optString("end_time")}" +
-                                                        if (room.isNotBlank()) " · $room" else "",
-                                                    color = AttendoColors.TextSecondary,
-                                                    fontSize = 12.sp
-                                                )
-                                            }
-                                            IconButton(onClick = { vm.deleteTimetableEntry(slot.optLong("id")) }) {
-                                                Icon(
-                                                    Icons.Rounded.DeleteOutline,
-                                                    contentDescription = "Delete slot",
-                                                    tint = AttendoColors.Rose,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            item(key = "full_week_matrix") {
+                FullWeekTimetableMatrix(
+                    fullTimetable = fullTimetable,
+                    onDeleteSlot = { vm.deleteTimetableEntry(it) }
+                )
             }
         } else if (filteredList.isEmpty()) {
             item {
@@ -513,6 +440,213 @@ fun TimetableScreen(
             onShift = { tgtDate, start, end, reason, perm ->
                 vm.shiftInstance(target.optLong("id"), tgtDate, start, end, reason, perm)
                 shiftTarget = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun FullWeekTimetableMatrix(
+    fullTimetable: JSONArray,
+    onDeleteSlot: (Long) -> Unit
+) {
+    val allSlots = remember(fullTimetable) {
+        (0 until fullTimetable.length()).map { fullTimetable.getJSONObject(it) }
+    }
+    val days = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+    // Build sorted period hour columns from existing slots + standard 09:00-17:00 fallback
+    val periodColumns = remember(allSlots) {
+        val set = linkedSetOf<Pair<String, String>>()
+        allSlots
+            .sortedBy { it.optString("start_time") }
+            .forEach { set.add(it.optString("start_time") to it.optString("end_time")) }
+        if (set.isEmpty()) {
+            listOf(
+                "09:00" to "10:00",
+                "10:00" to "11:00",
+                "11:00" to "12:00",
+                "12:00" to "13:00",
+                "14:00" to "15:00",
+                "15:00" to "16:00"
+            ).forEach { set.add(it) }
+        }
+        set.toList()
+    }
+
+    var selectedSlot by remember { mutableStateOf<JSONObject?>(null) }
+    val hScroll = rememberScrollState()
+
+    GlassCard(contentPadding = PaddingValues(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("WEEKLY GRID", color = AttendoColors.Indigo, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                Text("Swipe sideways to view all periods", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+            }
+            Text(
+                "${allSlots.size} total",
+                color = AttendoColors.Indigo,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            // Sticky Day Column on the left
+            Column(modifier = Modifier.width(56.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AttendoColors.ElevatedSurface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("DAY", color = AttendoColors.TextMuted, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                days.forEach { day ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .padding(vertical = 3.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(AttendoColors.ElevatedSurface)
+                            .border(0.8.dp, AttendoColors.Line, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            day.take(3).uppercase(),
+                            color = AttendoColors.TextPrimary,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // Side-scrollable Period Columns
+            Column(modifier = Modifier.horizontalScroll(hScroll)) {
+                // Header Row (Period Hours)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    periodColumns.forEach { (start, end) ->
+                        Box(
+                            modifier = Modifier
+                                .width(114.dp)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(AttendoColors.AccentSoft)
+                                .border(0.8.dp, AttendoColors.AccentLine, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "$start - $end",
+                                color = AttendoColors.Indigo,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Day Rows x Period Columns
+                days.forEach { day ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        periodColumns.forEach { (start, end) ->
+                            val slot = allSlots.firstOrNull {
+                                it.optString("day_of_week").equals(day, ignoreCase = true) &&
+                                    it.optString("start_time") == start &&
+                                    it.optString("end_time") == end
+                            }
+                            if (slot != null) {
+                                val sColor = parseSubjectColor(slot.optString("subject_color"))
+                                val room = slot.optString("room", "")
+                                Column(
+                                    modifier = Modifier
+                                        .width(114.dp)
+                                        .height(64.dp)
+                                        .padding(vertical = 3.dp)
+                                        .physicsPressable(scaleDown = 0.94f) { selectedSlot = slot }
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(sColor.copy(alpha = 0.18f))
+                                        .border(1.dp, sColor.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        text = slot.optString("subject_name", "Subject"),
+                                        color = AttendoColors.TextPrimary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    if (room.isNotBlank()) {
+                                        Text(
+                                            text = room,
+                                            color = sColor,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 10.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .width(114.dp)
+                                        .height(64.dp)
+                                        .padding(vertical = 3.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(AttendoColors.ObsidianCanvas.copy(alpha = 0.5f))
+                                        .border(0.6.dp, AttendoColors.Line.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("â€”", color = AttendoColors.TextMuted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedSlot?.let { slot ->
+        AlertDialog(
+            onDismissRequest = { selectedSlot = null },
+            containerColor = AttendoColors.ElevatedSurface,
+            title = { Text(slot.optString("subject_name", "Class Slot"), color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "${slot.optString("day_of_week")} Â· ${slot.optString("start_time")} â€“ ${slot.optString("end_time")}" +
+                        slot.optString("room", "").takeIf { it.isNotBlank() }?.let { "\nRoom: $it" }.orEmpty(),
+                    color = AttendoColors.TextSecondary,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteSlot(slot.optLong("id"))
+                        selectedSlot = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AttendoColors.Rose, contentColor = AttendoColors.ObsidianCanvas)
+                ) { Text("Delete Slot") }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedSlot = null }) { Text("Close") }
             }
         )
     }
@@ -584,7 +718,7 @@ private fun ExpandableClassCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(name, color = AttendoColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "$start – $end" + if (room.isNotBlank()) " · $room" else "",
+                    "$start â€“ $end" + if (room.isNotBlank()) " Â· $room" else "",
                     color = AttendoColors.TextSecondary,
                     fontSize = 12.sp
                 )
@@ -593,6 +727,13 @@ private fun ExpandableClassCard(
                 text = if (status.isBlank()) "Unmarked" else status.replaceFirstChar { it.uppercase() },
                 fg = stFg,
                 bg = stBg
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = AttendoColors.TextSecondary,
+                modifier = Modifier.size(18.dp)
             )
         }
 
