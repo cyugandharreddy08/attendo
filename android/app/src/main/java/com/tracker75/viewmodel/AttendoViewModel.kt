@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tracker75.core.AppUpdater
 import com.tracker75.core.AttendoCore
+import com.tracker75.core.DownloadProgressState
 import com.tracker75.core.NotificationHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,8 +63,8 @@ class AttendoViewModel : ViewModel() {
     private val _updateInfo = MutableStateFlow<JSONObject?>(null)
     val updateInfo: StateFlow<JSONObject?> = _updateInfo.asStateFlow()
 
-    private val _downloadProgress = MutableStateFlow<Int?>(null)
-    val downloadProgress: StateFlow<Int?> = _downloadProgress.asStateFlow()
+    private val _downloadProgress = MutableStateFlow<DownloadProgressState?>(null)
+    val downloadProgress: StateFlow<DownloadProgressState?> = _downloadProgress.asStateFlow()
 
     private val _needleReady = MutableStateFlow(false)
     val needleReady: StateFlow<Boolean> = _needleReady.asStateFlow()
@@ -518,11 +519,11 @@ class AttendoViewModel : ViewModel() {
 
     fun checkForUpdate(silent: Boolean = false) {
         viewModelScope.launch {
-            AttendoCore.invoke("check_github_update", JSONObject().put("version_code", 1211)).onSuccess {
+            AttendoCore.invoke("check_github_update", JSONObject().put("version_code", 1212)).onSuccess {
                 if (it.optBoolean("hasUpdate", false)) {
                     _updateInfo.value = it
                 } else if (!silent) {
-                    showBanner("You are on the latest version (v12.1.1)!")
+                    showBanner("You are on the latest version (v12.1.2)!")
                 }
             }.onFailure {
                 if (!silent) showBanner("Could not reach GitHub Releases")
@@ -568,10 +569,10 @@ class AttendoViewModel : ViewModel() {
 
     fun startInAppUpdate(context: Context, apkUrl: String, patchUrl: String? = null) {
         if (_downloadProgress.value != null) return
-        _downloadProgress.value = 0
+        _downloadProgress.value = DownloadProgressState(0, 0L, 0L, "Starting update")
         viewModelScope.launch {
-            AppUpdater.downloadAndInstall(context, apkUrl, patchUrl) { pct ->
-                _downloadProgress.value = pct
+            AppUpdater.downloadAndInstall(context, apkUrl, patchUrl) { state ->
+                _downloadProgress.value = state
             }.onSuccess {
                 _downloadProgress.value = null
                 _updateInfo.value = null

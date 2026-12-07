@@ -11,12 +11,19 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class DownloadProgressState(
+    val percent: Int,
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val stageLabel: String
+)
+
 object AppUpdater {
     suspend fun downloadAndInstall(
         context: Context,
         apkUrl: String,
         patchUrl: String? = null,
-        onProgress: (Int) -> Unit
+        onProgress: (DownloadProgressState) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -28,8 +35,12 @@ object AppUpdater {
                 val patchFile = File(updatesDir, "update.qbs")
                 if (patchFile.exists()) patchFile.delete()
 
-                val dlPatch = downloadFile(patchUrl, patchFile, onProgress)
+                val dlPatch = downloadFile(patchUrl, patchFile) { pct, dl, tot ->
+                    onProgress(DownloadProgressState(pct, dl, tot, "Downloading delta patch"))
+                }
                 if (dlPatch.isSuccess) {
+                    val patchBytes = patchFile.length()
+                    onProgress(DownloadProgressState(100, patchBytes, patchBytes, "Applying binary patch"))
                     val baseApkPath = context.applicationInfo.sourceDir
                     val patchRes = AttendoCore.invoke(
                         "apply_apk_patch",
@@ -48,7 +59,9 @@ object AppUpdater {
             }
 
             if (!patchedOk) {
-                val dlApk = downloadFile(apkUrl, outApkFile, onProgress)
+                val dlApk = downloadFile(apkUrl, outApkFile) { pct, dl, tot ->
+                    onProgress(DownloadProgressState(pct, dl, tot, "Downloading full APK"))
+                }
                 if (dlApk.isFailure) {
                     return@withContext Result.failure(dlApk.exceptionOrNull() ?: Exception("Download failed"))
                 }
@@ -76,14 +89,14 @@ object AppUpdater {
     private fun downloadFile(
         urlStr: String,
         dest: File,
-        onProgress: (Int) -> Unit
+        onProgress: (Int, Long, Long) -> Unit
     ): Result<Unit> {
         return try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = true
                 connectTimeout = 15000
                 readTimeout = 30000
-                setRequestProperty("User-Agent", "Attendo-Delta-Updater/9.2.1")
+                setRequestProperty("User-Agent", "Attendo-Delta-Updater/12.1.2")
             }
             conn.connect()
             if (conn.responseCode !in 200..299) {
@@ -100,7 +113,7 @@ object AppUpdater {
                         output.write(buf, 0, read)
                         downloaded += read
                         val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
-                        onProgress(pct)
+                        onProgress(pct, downloaded, totalBytes)
                     }
                 }
             }

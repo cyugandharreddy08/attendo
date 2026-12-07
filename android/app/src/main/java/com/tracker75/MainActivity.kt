@@ -192,17 +192,22 @@ private fun AttendoRoot(vm: AttendoViewModel = viewModel()) {
                     text = {
                         Column {
                             Text(notes, color = AttendoColors.TextSecondary, fontSize = 13.sp)
-                            if (downloadProgress != null) {
+                            downloadProgress?.let { prog ->
                                 Spacer(modifier = Modifier.height(14.dp))
                                 LinearProgressIndicator(
-                                    progress = { (downloadProgress ?: 0) / 100f },
+                                    progress = { prog.percent / 100f },
                                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
                                     color = AttendoColors.Indigo,
                                     trackColor = AttendoColors.Line
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
+                                val dlMb = prog.downloadedBytes / (1024.0 * 1024.0)
+                                val totMb = prog.totalBytes / (1024.0 * 1024.0)
+                                val sizeText = if (prog.totalBytes > 0L) {
+                                    String.format(" · %.2f MB / %.2f MB", dlMb, totMb)
+                                } else ""
                                 Text(
-                                    "Patching & installing: ${downloadProgress}%",
+                                    "${prog.stageLabel}: ${prog.percent}%$sizeText",
                                     color = AttendoColors.Indigo,
                                     fontSize = 12.sp
                                 )
