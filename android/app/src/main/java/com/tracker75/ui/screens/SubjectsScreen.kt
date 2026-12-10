@@ -43,6 +43,16 @@ fun SubjectsScreen(
 
     val list = remember(subjects) { (0 until subjects.length()).map { subjects.getJSONObject(it) } }
     val defaultNextColor = SUBJECT_COLOR_PALETTE[list.size % SUBJECT_COLOR_PALETTE.size]
+    var filterMode by remember { mutableStateOf("All") }
+    val filteredSubjects = remember(list, filterMode) {
+        when (filterMode) {
+            "Safe" -> list.filter { it.getJSONObject("metrics").optBoolean("isEligible", true) }
+            "At Risk" -> list.filter { !it.getJSONObject("metrics").optBoolean("isEligible", true) }
+            "Theory" -> list.filter { it.getJSONObject("subject").optString("subject_type") == "theory" }
+            "Lab" -> list.filter { it.getJSONObject("subject").optString("subject_type") == "lab" }
+            else -> list
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -64,7 +74,20 @@ fun SubjectsScreen(
             )
         }
 
-        if (list.isEmpty()) {
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(listOf("All", "Safe", "At Risk", "Theory", "Lab")) { _, mode ->
+                    GlassActionPill(
+                        text = mode,
+                        selected = filterMode == mode,
+                        activeColor = if (mode == "At Risk") AttendoColors.Rose else AttendoColors.Cyan,
+                        onClick = { filterMode = mode }
+                    )
+                }
+            }
+        }
+
+        if (filteredSubjects.isEmpty()) {
             item {
                 GlassCard {
                     Column(
@@ -79,7 +102,7 @@ fun SubjectsScreen(
                 }
             }
         } else {
-            itemsIndexed(list) { idx, item ->
+            itemsIndexed(filteredSubjects) { idx, item ->
                 val subj = item.getJSONObject("subject")
                 val metrics = item.getJSONObject("metrics")
                 val pct = metrics.optInt("percent", 0)

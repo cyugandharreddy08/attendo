@@ -284,7 +284,7 @@ fun CyberSplashScreen(onFinished: () -> Unit) {
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "PRECISION ATTENDANCE · v12.1.2",
+                    text = "PRECISION ATTENDANCE · v13.0.0",
                     color = Color(0xFF9897A6).copy(alpha = subAlpha),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,

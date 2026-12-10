@@ -519,11 +519,11 @@ class AttendoViewModel : ViewModel() {
 
     fun checkForUpdate(silent: Boolean = false) {
         viewModelScope.launch {
-            AttendoCore.invoke("check_github_update", JSONObject().put("version_code", 1212)).onSuccess {
+            AttendoCore.invoke("check_github_update", JSONObject().put("version_code", 1300)).onSuccess {
                 if (it.optBoolean("hasUpdate", false)) {
                     _updateInfo.value = it
                 } else if (!silent) {
-                    showBanner("You are on the latest version (v12.1.2)!")
+                    showBanner("You are on the latest version (v13.0.0)!")
                 }
             }.onFailure {
                 if (!silent) showBanner("Could not reach GitHub Releases")

@@ -11,52 +11,53 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Exact color & typography tokens exported from Figma Make (src.zip -> styles.css)
+ * Obsidian Electric — High-contrast strategic color system (v13.0.0)
  */
 object AttendoColors {
-    val ObsidianCanvas = Color(0xFF101017)
-    val TopWash = Color(0xFF261D39)
-    val BottomWash = Color(0xFF0B0B11)
+    val ObsidianCanvas = Color(0xFF06080F)
+    val TopWash = Color(0xFF1E1B4B)       // Deep electric indigo wash
+    val CyanWash = Color(0xFF083344)      // Deep ocean cyan wash
+    val BottomWash = Color(0xFF06080F)
 
-    val DeepSurface = Color(0xFF191A24)
-    val ElevatedSurface = Color(0xFF202131)
-    val Line = Color(0xFF303143)
+    val DeepSurface = Color(0xFF0F1422)   // Rich slate-navy
+    val ElevatedSurface = Color(0xFF161E33)
+    val Line = Color(0xFF263252)
 
-    // Ink
-    val TextPrimary = Color(0xFFF1EEF9)
-    val TextSecondary = Color(0xFFABACC1)
-    val TextMuted = Color(0xFF7B7D94)
+    // High-Contrast Ink
+    val TextPrimary = Color(0xFFF8FAFC)
+    val TextSecondary = Color(0xFF94A3B8)
+    val TextMuted = Color(0xFF64748B)
 
-    // Lavender Accent & Semantic Pastels
-    val Indigo = Color(0xFFC5B2FF)        // --accent
-    val IndigoLight = Color(0xFFC5B2FF)
-    val AccentSoft = Color(0xFF33294B)    // --accent-soft
-    val AccentLine = Color(0xFF574477)    // --accent-line
-    val Selected = Color(0xFF58428C)      // --selected
+    // Electric Accents & Semantic Jewels
+    val Indigo = Color(0xFF6366F1)
+    val IndigoLight = Color(0xFF818CF8)
+    val AccentSoft = Color(0xFF1E1B4B)
+    val AccentLine = Color(0xFF4F46E5)
+    val Selected = Color(0xFF4F46E5)
 
-    val Cyan = Color(0xFFC5B2FF)
-    val Emerald = Color(0xFF92E2BD)       // --mint
-    val MintSoft = Color(0xFF1D342E)      // --mint-soft
-    val Amber = Color(0xFFEFCC94)         // --amber
-    val AmberSoft = Color(0xFF342B24)     // --amber-soft
-    val Rose = Color(0xFFF5ABBC)          // --rose
-    val RoseSoft = Color(0xFF38252F)      // --rose-soft
-    val Violet = Color(0xFFC5B2FF)
+    val Cyan = Color(0xFF22D3EE)
+    val Emerald = Color(0xFF10B981)
+    val MintSoft = Color(0xFF0D2B24)
+    val Amber = Color(0xFFF59E0B)
+    val AmberSoft = Color(0xFF2B200B)
+    val Rose = Color(0xFFF43F5E)
+    val RoseSoft = Color(0xFF2D111C)
+    val Violet = Color(0xFFA855F7)
 
-    // Compatibility tokens
-    val GlassTop = Color(0xFF202131)
-    val GlassMid = Color(0xFF191A24)
-    val GlassBottom = Color(0xFF191A24)
-    val GlassBorderTop = Color(0xFF303143)
-    val GlassBorderBottom = Color(0xFF303143)
+    // Surface Tokens
+    val GlassTop = Color(0xFF161E33)
+    val GlassMid = Color(0xFF0F1422)
+    val GlassBottom = Color(0xFF0B0F1A)
+    val GlassBorderTop = Color(0xFF334166)
+    val GlassBorderBottom = Color(0xFF1E2942)
 }
 
 private val AttendoDarkScheme = darkColorScheme(
-    primary = AttendoColors.Indigo,
-    onPrimary = AttendoColors.ObsidianCanvas,
-    secondary = AttendoColors.Emerald,
+    primary = AttendoColors.IndigoLight,
+    onPrimary = Color.White,
+    secondary = AttendoColors.Cyan,
     onSecondary = AttendoColors.ObsidianCanvas,
-    tertiary = AttendoColors.Amber,
+    tertiary = AttendoColors.Emerald,
     background = AttendoColors.ObsidianCanvas,
     surface = AttendoColors.DeepSurface,
     surfaceVariant = AttendoColors.ElevatedSurface,

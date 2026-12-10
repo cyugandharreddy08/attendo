@@ -47,14 +47,14 @@ object GlassMotion {
 }
 
 val SUBJECT_COLOR_PALETTE = listOf(
-    "#C5B2FF", // Soft Lavender
-    "#92E2BD", // Mint Emerald
-    "#7CC4FA", // Glacier Sky
-    "#EFCC94", // Warm Amber
-    "#F5ABBC", // Coral Rose
-    "#A68EFF", // Electric Violet
-    "#2EE6A6", // Luminous Teal
-    "#FCA5A5"  // Sunset Peach
+    "#6366F1", // Electric Indigo
+    "#06B6D4", // Glacier Cyan
+    "#10B981", // Emerald Mint
+    "#F59E0B", // Solar Gold
+    "#F43F5E", // Vivid Rose
+    "#A855F7", // Royal Violet
+    "#3B82F6", // Cobalt Blue
+    "#EC4899"  // Magenta Pink
 )
 
 fun parseSubjectColor(hex: String?, fallback: Color = AttendoColors.Indigo): Color {
@@ -97,17 +97,25 @@ fun Modifier.physicsPressable(
 
 @Composable
 fun AuroraBackdrop(modifier: Modifier = Modifier) {
-    // Exact Figma Make radial wash: #261d39 at top -> #0b0b11
     Canvas(modifier = modifier.fillMaxSize()) {
         drawRect(AttendoColors.BottomWash)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(AttendoColors.TopWash, Color.Transparent),
-                center = Offset(size.width * 0.5f, 0f),
-                radius = size.height * 0.65f
+                colors = listOf(AttendoColors.TopWash.copy(alpha = 0.75f), Color.Transparent),
+                center = Offset(size.width * 0.25f, 0f),
+                radius = size.height * 0.55f
             ),
-            radius = size.height * 0.65f,
-            center = Offset(size.width * 0.5f, 0f)
+            radius = size.height * 0.55f,
+            center = Offset(size.width * 0.25f, 0f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(AttendoColors.CyanWash.copy(alpha = 0.45f), Color.Transparent),
+                center = Offset(size.width * 0.85f, size.height * 0.25f),
+                radius = size.height * 0.45f
+            ),
+            radius = size.height * 0.45f,
+            center = Offset(size.width * 0.85f, size.height * 0.25f)
         )
     }
 }
@@ -214,13 +222,18 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val bg = AttendoColors.DeepSurface
-    val border = accentColor?.copy(alpha = 0.45f) ?: AttendoColors.Line
+    val bgBrush = Brush.verticalGradient(
+        colors = listOf(
+            accentColor?.copy(alpha = 0.12f) ?: AttendoColors.ElevatedSurface,
+            AttendoColors.DeepSurface
+        )
+    )
+    val border = accentColor?.copy(alpha = 0.55f) ?: AttendoColors.Line
 
     val baseModifier = modifier
         .then(if (onClick != null) Modifier.physicsPressable(onClick = onClick) else Modifier)
         .clip(shape)
-        .background(bg, shape)
+        .background(bgBrush, shape)
         .border(1.dp, border, shape)
         .padding(contentPadding)
 

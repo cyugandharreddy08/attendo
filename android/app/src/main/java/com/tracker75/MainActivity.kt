@@ -23,7 +23,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -273,31 +275,48 @@ private fun FloatingGlassDock(
                 .width(tabWidth)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(19.dp))
-                .background(AttendoColors.AccentSoft)
-                .border(0.9.dp, AttendoColors.AccentLine, RoundedCornerShape(19.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(
+                            AttendoColors.Indigo.copy(alpha = 0.38f),
+                            AttendoColors.Cyan.copy(alpha = 0.20f)
+                        )
+                    )
+                )
+                .border(1.dp, AttendoColors.IndigoLight.copy(alpha = 0.7f), RoundedCornerShape(19.dp))
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
             tabs.forEach { tab ->
                 val selected = tab == activeTab
+                val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (selected) 1.15f else 1f,
+                    animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+                    label = "dockIconScale"
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .physicsPressable(scaleDown = 0.91f) { onSelect(tab) },
+                        .physicsPressable(scaleDown = 0.90f) { onSelect(tab) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = tab.label,
-                        tint = if (selected) AttendoColors.Indigo else AttendoColors.TextMuted,
-                        modifier = Modifier.size(20.dp)
+                        tint = if (selected) AttendoColors.Cyan else AttendoColors.TextMuted,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = tab.label,
-                        color = if (selected) AttendoColors.TextPrimary else AttendoColors.TextMuted,
+                        color = if (selected) Color.White else AttendoColors.TextMuted,
                         fontSize = 10.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
