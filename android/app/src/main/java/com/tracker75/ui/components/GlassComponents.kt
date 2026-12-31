@@ -221,7 +221,7 @@ fun StatusPill(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 22.dp,
     accentColor: Color? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
@@ -230,17 +230,23 @@ fun GlassCard(
     val shape = RoundedCornerShape(cornerRadius)
     val bgBrush = Brush.verticalGradient(
         colors = listOf(
-            accentColor?.copy(alpha = 0.12f) ?: AttendoColors.ElevatedSurface,
-            AttendoColors.DeepSurface
+            accentColor?.copy(alpha = 0.16f) ?: Color(0xFF1A233A),
+            AttendoColors.DeepSurface,
+            Color(0xFF0A0E18)
         )
     )
-    val border = accentColor?.copy(alpha = 0.55f) ?: AttendoColors.Line
+    val borderBrush = Brush.verticalGradient(
+        colors = listOf(
+            accentColor?.copy(alpha = 0.68f) ?: Color(0x3CFFFFFF),
+            accentColor?.copy(alpha = 0.16f) ?: AttendoColors.Line
+        )
+    )
 
     val baseModifier = modifier
         .then(if (onClick != null) Modifier.physicsPressable(onClick = onClick) else Modifier)
         .clip(shape)
         .background(bgBrush, shape)
-        .border(1.dp, border, shape)
+        .border(1.dp, borderBrush, shape)
         .padding(contentPadding)
 
     Column(modifier = baseModifier, content = content)

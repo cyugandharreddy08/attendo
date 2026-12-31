@@ -61,6 +61,7 @@ fun TimetableScreen(
     val subjects = snapshot.optJSONArray("subjects") ?: JSONArray()
 
     var showAddSlotDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
     var prefillDay by remember { mutableStateOf("Monday") }
     var prefillStart by remember { mutableStateOf("09:00") }
     var prefillEnd by remember { mutableStateOf("10:00") }
@@ -436,15 +437,48 @@ fun TimetableScreen(
             }
         } else if (filteredList.isEmpty()) {
             item {
-                GlassCard {
+                GlassCard(accentColor = AttendoColors.Indigo) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        TileIcon(Icons.Rounded.EventAvailable)
+                        TileIcon(Icons.Rounded.CalendarMonth, tint = AttendoColors.Cyan, bg = AttendoColors.CyanWash)
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text("No classes scheduled", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold)
-                        Text("Tap '+ Slot' above or ask Attendo Copilot.", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+                        Text(
+                            if (fullTimetable.length() == 0) "Build Your Timetable" else "No classes scheduled today",
+                            color = AttendoColors.TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            if (fullTimetable.length() == 0) "Add your first class slot or paste your college timetable."
+                            else "Pick another day or add a new class slot.",
+                            color = AttendoColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlassActionPill(
+                                text = "Add Class Slot",
+                                selected = true,
+                                activeColor = AttendoColors.Indigo,
+                                icon = Icons.Rounded.Add,
+                                onClick = { showAddSlotDialog = true },
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassActionPill(
+                                text = "Paste Timetable",
+                                selected = true,
+                                activeColor = AttendoColors.Cyan,
+                                icon = Icons.Rounded.ContentPaste,
+                                onClick = { showImportDialog = true },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -465,9 +499,13 @@ fun TimetableScreen(
             }
         }
 
-        // Insights Trend Card (from Figma Make Trend)
+        // Real Database Insights (Zero Fake Sample Data)
         item {
-            TrendChartCard(currentPct = pct, targetPct = tgt)
+            RealInsightsCard(
+                subjects = subjects,
+                heatmap = snapshot.optJSONObject("heatmap"),
+                targetPct = tgt
+            )
         }
     }
 
@@ -478,9 +516,40 @@ fun TimetableScreen(
             initialStart = prefillStart,
             initialEnd = prefillEnd,
             onDismiss = { showAddSlotDialog = false },
-            onSave = { subjId, day, start, end, room ->
-                vm.addTimetableEntry(subjId, day, start, end, room)
+            onSave = { subjId, newSubjName, newSubjType, day, start, end, room ->
+                if (subjId > 0L) {
+                    vm.addTimetableEntry(subjId, day, start, end, room)
+                } else if (newSubjName.isNotBlank()) {
+                    scope.launch {
+                        val nextColor = SUBJECT_COLOR_PALETTE[subjects.length() % SUBJECT_COLOR_PALETTE.size]
+                        val p = JSONObject()
+                            .put("name", newSubjName.trim())
+                            .put("color", nextColor)
+                            .put("target_percent", tgt)
+                            .put("subject_type", newSubjType)
+                            .put("is_frozen", 0)
+                            .put("past_attended", 0)
+                            .put("past_total", 0)
+                            .put("credits", if (newSubjType == "lab") 2 else 3)
+                        AttendoCore.invoke("add_subject", p).onSuccess { res ->
+                            val newId = res.optLong("id", 0L)
+                            if (newId > 0L) {
+                                vm.addTimetableEntry(newId, day, start, end, room)
+                            }
+                        }
+                    }
+                }
                 showAddSlotDialog = false
+            }
+        )
+    }
+
+    if (showImportDialog) {
+        ImportTimetableDialog(
+            onDismiss = { showImportDialog = false },
+            onImport = { raw ->
+                vm.extractAndImportTimetable(raw)
+                showImportDialog = false
             }
         )
     }
@@ -835,71 +904,119 @@ private fun DirectInteractiveClassCard(
 }
 
 @Composable
-private fun TrendChartCard(currentPct: Int, targetPct: Int) {
-    val points = remember(currentPct) {
-        listOf(70, 76, 73, 79, 77, currentPct.coerceIn(40, 100))
-    }
+private fun RealInsightsCard(
+    subjects: JSONArray,
+    heatmap: JSONObject?,
+    targetPct: Int
+) {
+    val streak = heatmap?.optInt("currentStreak", 0) ?: 0
+    val bestStreak = heatmap?.optInt("longestStreak", 0) ?: 0
+    val activeDays = heatmap?.optInt("activeDaysCount", 0) ?: 0
+    val subjList = remember(subjects) { (0 until subjects.length()).map { subjects.getJSONObject(it) } }
+
     GlassCard {
-        Text("INSIGHTS", color = AttendoColors.Indigo, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
-        Text("Attendance trend", color = AttendoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(12.dp))
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(110.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val low = 55f
-            val high = 100f
-            val stepX = size.width / (points.size - 1).coerceAtLeast(1)
-            fun yFor(v: Int): Float = size.height - ((v.coerceIn(55, 100) - low) / (high - low)) * size.height
-
-            // Dashed target line
-            val ty = yFor(targetPct)
-            drawLine(
-                color = AttendoColors.Amber.copy(alpha = 0.65f),
-                start = Offset(0f, ty),
-                end = Offset(size.width, ty),
-                strokeWidth = 2f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-            )
-
-            val linePath = Path()
-            val fillPath = Path()
-            points.forEachIndexed { idx, v ->
-                val x = idx * stepX
-                val y = yFor(v)
-                if (idx == 0) {
-                    linePath.moveTo(x, y)
-                    fillPath.moveTo(x, size.height)
-                    fillPath.lineTo(x, y)
-                } else {
-                    linePath.lineTo(x, y)
-                    fillPath.lineTo(x, y)
-                }
+            Column {
+                Text("LIVE INSIGHTS", color = AttendoColors.Cyan, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                Text("Attendance Health", color = AttendoColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            fillPath.lineTo(size.width, size.height)
-            fillPath.close()
+            StatusPill(
+                text = "$streak day streak",
+                fg = AttendoColors.Amber,
+                bg = AttendoColors.AmberSoft
+            )
+        }
 
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    listOf(AttendoColors.Indigo.copy(alpha = 0.28f), Color.Transparent)
-                )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            GlassActionPill("Best: $bestStreak d", false, AttendoColors.IndigoLight, onClick = {}, modifier = Modifier.weight(1f))
+            GlassActionPill("Active: $activeDays d", false, AttendoColors.Emerald, onClick = {}, modifier = Modifier.weight(1f))
+            GlassActionPill("Goal: $targetPct%", false, AttendoColors.Cyan, onClick = {}, modifier = Modifier.weight(1f))
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        if (subjList.isEmpty()) {
+            Text(
+                "Add subjects & mark classes to see real per-subject analytics here.",
+                color = AttendoColors.TextSecondary,
+                fontSize = 12.sp
             )
-            drawPath(
-                path = linePath,
-                color = AttendoColors.Indigo,
-                style = Stroke(width = 4f, cap = StrokeCap.Round)
-            )
-            points.forEachIndexed { idx, v ->
-                drawCircle(
-                    color = if (idx == points.lastIndex) AttendoColors.Emerald else AttendoColors.Indigo,
-                    radius = if (idx == points.lastIndex) 7f else 4.5f,
-                    center = Offset(idx * stepX, yFor(v))
-                )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                subjList.take(6).forEach { item ->
+                    val s = item.getJSONObject("subject")
+                    val m = item.getJSONObject("metrics")
+                    val pct = m.optInt("percent", 0)
+                    val sColor = parseSubjectColor(s.optCleanString("color"))
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(s.optCleanString("name", "Subject"), color = AttendoColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("$pct%", color = sColor, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(AttendoColors.ElevatedSurface)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth((pct / 100f).coerceIn(0f, 1f))
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(sColor)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun ImportTimetableDialog(
+    onDismiss: () -> Unit,
+    onImport: (String) -> Unit
+) {
+    var rawText by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AttendoColors.ElevatedSurface,
+        title = { Text("Paste Timetable", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Example:\nMonday\n09:00 10:00 Operating Systems\n10:00 11:00 DBMS",
+                    color = AttendoColors.TextSecondary,
+                    fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = rawText,
+                    onValueChange = { rawText = it },
+                    label = { Text("Timetable text") },
+                    minLines = 4,
+                    maxLines = 8
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { if (rawText.isNotBlank()) onImport(rawText) }) { Text("Import") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable
@@ -909,12 +1026,15 @@ private fun AddTimetableSlotDialog(
     initialStart: String = "09:00",
     initialEnd: String = "10:00",
     onDismiss: () -> Unit,
-    onSave: (Long, String, String, String, String) -> Unit
+    onSave: (Long, String, String, String, String, String, String) -> Unit
 ) {
     val subjectList = remember(subjects) {
         (0 until subjects.length()).map { subjects.getJSONObject(it).getJSONObject("subject") }
     }
+    var createNewMode by remember(subjectList) { mutableStateOf(subjectList.isEmpty()) }
     var selectedSubjId by remember { mutableStateOf(subjectList.firstOrNull()?.optLong("id") ?: 0L) }
+    var newSubjName by remember { mutableStateOf("") }
+    var newSubjType by remember { mutableStateOf("theory") }
     var day by remember(initialDay) { mutableStateOf(initialDay) }
     var start by remember(initialStart) { mutableStateOf(initialStart) }
     var end by remember(initialEnd) { mutableStateOf(initialEnd) }
@@ -926,42 +1046,65 @@ private fun AddTimetableSlotDialog(
         title = { Text("Add Timetable Slot", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (subjectList.isEmpty()) {
-                    Text("Add a subject first in Subjects tab.", color = AttendoColors.Amber)
-                } else {
+                if (subjectList.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         itemsIndexed(subjectList) { _, s ->
                             val sid = s.optLong("id")
                             GlassActionPill(
                                 text = s.optString("name"),
-                                selected = sid == selectedSubjId,
+                                selected = !createNewMode && sid == selectedSubjId,
                                 activeColor = AttendoColors.Indigo,
-                                onClick = { selectedSubjId = sid }
+                                onClick = {
+                                    createNewMode = false
+                                    selectedSubjId = sid
+                                }
                             )
                         }
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        itemsIndexed(listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")) { _, d ->
+                        item {
                             GlassActionPill(
-                                text = d.take(3),
-                                selected = day.equals(d, ignoreCase = true),
-                                activeColor = AttendoColors.Cyan,
-                                onClick = { day = d }
+                                text = "+ New",
+                                selected = createNewMode,
+                                activeColor = AttendoColors.Emerald,
+                                onClick = { createNewMode = true }
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = start, onValueChange = { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = end, onValueChange = { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f))
-                    }
-                    OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Room (optional)") })
                 }
+                if (createNewMode) {
+                    OutlinedTextField(
+                        value = newSubjName,
+                        onValueChange = { newSubjName = it },
+                        label = { Text("New Subject Name") }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassActionPill("Theory", newSubjType == "theory", AttendoColors.Indigo, onClick = { newSubjType = "theory" }, modifier = Modifier.weight(1f))
+                        GlassActionPill("Lab", newSubjType == "lab", AttendoColors.Cyan, onClick = { newSubjType = "lab" }, modifier = Modifier.weight(1f))
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    itemsIndexed(listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")) { _, d ->
+                        GlassActionPill(
+                            text = d.take(3),
+                            selected = day.equals(d, ignoreCase = true),
+                            activeColor = AttendoColors.Cyan,
+                            onClick = { day = d }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = start, onValueChange = { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = end, onValueChange = { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(value = room, onValueChange = { room = it }, label = { Text("Room (optional)") })
             }
         },
         confirmButton = {
             Button(
-                onClick = { if (selectedSubjId > 0) onSave(selectedSubjId, day, start, end, room) },
-                enabled = selectedSubjId > 0
+                onClick = {
+                    val targetId = if (createNewMode) 0L else selectedSubjId
+                    onSave(targetId, newSubjName, newSubjType, day, start, end, room)
+                },
+                enabled = if (createNewMode) newSubjName.isNotBlank() else selectedSubjId > 0
             ) { Text("Save Slot") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
