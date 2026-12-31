@@ -84,15 +84,10 @@ class AttendoViewModel : ViewModel() {
     init {
         refreshAll()
         checkForUpdate(silent = true)
-        refreshNeedleStatus()
     }
 
-    fun refreshNeedleStatus() {
-        viewModelScope.launch {
-            AttendoCore.invoke("needle_status").onSuccess {
-                _needleReady.value = it.optBoolean("ready", false)
-            }
-        }
+    fun clearChat() {
+        _chatMessages.value = listOf(_chatMessages.value.first())
     }
 
     fun extractAndImportTimetable(rawText: String) {
@@ -519,11 +514,11 @@ class AttendoViewModel : ViewModel() {
 
     fun checkForUpdate(silent: Boolean = false) {
         viewModelScope.launch {
-            AttendoCore.invoke("check_github_update", JSONObject().put("version_code", 1300)).onSuccess {
+            AttendoCore.invoke("check_github_update", JSONObject().put("version_code", 1301)).onSuccess {
                 if (it.optBoolean("hasUpdate", false)) {
                     _updateInfo.value = it
                 } else if (!silent) {
-                    showBanner("You are on the latest version (v13.0.0)!")
+                    showBanner("You are on the latest version (v13.0.1)!")
                 }
             }.onFailure {
                 if (!silent) showBanner("Could not reach GitHub Releases")

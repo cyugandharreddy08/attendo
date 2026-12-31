@@ -47,7 +47,7 @@ fun SettingsAndHubScreen(vm: AttendoViewModel) {
     ) {
         item {
             PageHeading(
-                label = "YOUR WORKSPACE",
+                label = "YOUR WORKSPACE · v13.0.1",
                 title = "Hub & vault",
                 detail = "Set your attendance goal and recover archived subjects."
             )

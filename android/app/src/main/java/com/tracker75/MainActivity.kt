@@ -171,8 +171,8 @@ private fun AttendoRoot(vm: AttendoViewModel = viewModel()) {
             updateInfo?.let { info ->
                 val ver = info.optString("latestVersion", "")
                 val notes = info.optString("releaseNotes", "")
-                val url = info.optString("apkUrl", "")
-                val patchUrl = info.optString("patchUrl", "").takeIf { it.isNotBlank() }
+                val url = info.optString("apkUrl", "").takeIf { it.isNotBlank() && it != "null" } ?: ""
+                val patchUrl = info.optString("patchUrl", "").takeIf { it.isNotBlank() && it != "null" }
                 val patchSize = info.optLong("patchSizeBytes", 0L)
                 val sizeLabel = if (patchUrl != null && patchSize > 0) {
                     val mb = patchSize / (1024.0 * 1024.0)

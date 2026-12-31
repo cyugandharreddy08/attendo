@@ -61,7 +61,15 @@ fun ProxyAIScreen(vm: AttendoViewModel) {
         PageHeading(
             label = "WORKSPACE ASSISTANT",
             title = "Attendo Copilot",
-            detail = "Groq Live + Rust Distillation · Full app control"
+            detail = "Groq Live + Rust Distillation · Full app control",
+            action = {
+                GlassActionPill(
+                    text = "Clear",
+                    selected = false,
+                    activeColor = AttendoColors.Rose,
+                    onClick = { vm.clearChat() }
+                )
+            }
         )
 
         Spacer(modifier = Modifier.height(12.dp))

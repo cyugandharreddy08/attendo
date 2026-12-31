@@ -34,9 +34,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tracker75.core.AttendoCore
 import com.tracker75.ui.components.*
 import com.tracker75.ui.theme.AttendoColors
 import com.tracker75.viewmodel.AttendoViewModel
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -87,11 +89,12 @@ fun TimetableScreen(
     val rawList = remember(dayClasses) { (0 until dayClasses.length()).map { dayClasses.getJSONObject(it) } }
     val filteredList = remember(rawList, filter) {
         when (filter) {
-            "Present" -> rawList.filter { it.optString("status") == "present" }
-            "Absent" -> rawList.filter { it.optString("status") == "absent" }
+            "Present" -> rawList.filter { it.optCleanString("status") == "present" }
+            "Absent" -> rawList.filter { it.optCleanString("status") == "absent" }
             else -> rawList
         }
     }
+    val scope = rememberCoroutineScope()
 
     val pct = overall?.optInt("percent", 0) ?: 0
     val tgt = overall?.optInt("targetPercent", 75) ?: 75
@@ -228,8 +231,8 @@ fun TimetableScreen(
 
         // 3-Column Bento Stats (from Figma Make Stats)
         item {
-            val presentToday = rawList.count { it.optString("status") == "present" }
-            val absentToday = rawList.count { it.optString("status") == "absent" }
+            val presentToday = rawList.count { it.optCleanString("status") == "present" }
+            val absentToday = rawList.count { it.optCleanString("status") == "absent" }
             val diff = pct - tgt
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,7 +241,7 @@ fun TimetableScreen(
                 StatBentoCard(
                     title = "Classes today",
                     value = rawList.size.toString().padStart(2, '0'),
-                    sub = "$presentToday present Â· $absentToday absent",
+                    sub = "$presentToday present · $absentToday absent",
                     icon = Icons.Rounded.Schedule,
                     tint = AttendoColors.Indigo,
                     bg = AttendoColors.AccentSoft,
@@ -247,10 +250,11 @@ fun TimetableScreen(
                 StatBentoCard(
                     title = "Target",
                     value = "$tgt%",
-                    sub = if (conducted > 0) "${if (diff > 0) "+" else ""}$diff pts" else "No data",
+                    sub = if (conducted > 0) "${if (diff > 0) "+" else ""}$diff pts · Tap" else "Tap to set",
                     icon = Icons.Rounded.TrackChanges,
                     tint = AttendoColors.Amber,
                     bg = AttendoColors.AmberSoft,
+                    onClick = { showTargetSheet = true },
                     modifier = Modifier.weight(1f)
                 )
                 StatBentoCard(
@@ -451,7 +455,7 @@ fun TimetableScreen(
                     DirectInteractiveClassCard(
                         cls = cls,
                         onMark = { st ->
-                            val cur = cls.optString("status", "")
+                            val cur = cls.optCleanString("status")
                             vm.markInstance(cid, if (cur == st) null else st)
                         },
                         onShift = { shiftTarget = cls },
@@ -488,6 +492,37 @@ fun TimetableScreen(
             onShift = { tgtDate, start, end, reason, perm ->
                 vm.shiftInstance(target.optLong("id"), tgtDate, start, end, reason, perm)
                 shiftTarget = null
+            }
+        )
+    }
+
+    if (showTargetSheet) {
+        AlertDialog(
+            onDismissRequest = { showTargetSheet = false },
+            containerColor = AttendoColors.ElevatedSurface,
+            title = { Text("Semester Target %", color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(70, 75, 80, 85, 90).forEach { pctOpt ->
+                        GlassActionPill(
+                            text = "$pctOpt%",
+                            selected = tgt == pctOpt,
+                            activeColor = AttendoColors.Indigo,
+                            onClick = {
+                                scope.launch {
+                                    AttendoCore.invoke("set_setting", JSONObject().put("key", "global_target_percent").put("value", pctOpt.toString()))
+                                    vm.showBanner("Target set to $pctOpt%")
+                                    vm.refreshAll()
+                                    showTargetSheet = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTargetSheet = false }) { Text("Close") }
             }
         )
     }
@@ -712,11 +747,13 @@ private fun StatBentoCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
     bg: Color,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     GlassCard(
         modifier = modifier,
         cornerRadius = 18.dp,
+        onClick = onClick,
         contentPadding = PaddingValues(12.dp)
     ) {
         TileIcon(icon = icon, tint = tint, bg = bg, size = 32.dp)
@@ -734,13 +771,13 @@ private fun DirectInteractiveClassCard(
     onShift: () -> Unit,
     onUnshift: () -> Unit
 ) {
-    val name = cls.optString("subject_name", "Subject")
-    val start = cls.optString("start_time", "09:00")
-    val end = cls.optString("end_time", "10:00")
-    val room = cls.optString("room", "")
-    val status = cls.optString("status", "")
+    val name = cls.optCleanString("subject_name", "Subject")
+    val start = cls.optCleanString("start_time", "09:00")
+    val end = cls.optCleanString("end_time", "10:00")
+    val room = cls.optCleanString("room", "")
+    val status = cls.optCleanString("status", "")
     val isOverride = cls.optInt("is_override", 0) == 1
-    val subjColor = parseSubjectColor(cls.optString("subject_color"))
+    val subjColor = parseSubjectColor(cls.optCleanString("subject_color"))
 
     val (stFg, stBg) = when (status) {
         "present" -> AttendoColors.Emerald to AttendoColors.MintSoft
@@ -903,7 +940,16 @@ private fun AddTimetableSlotDialog(
                             )
                         }
                     }
-                    OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("Day (e.g. Monday)") })
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")) { _, d ->
+                            GlassActionPill(
+                                text = d.take(3),
+                                selected = day.equals(d, ignoreCase = true),
+                                activeColor = AttendoColors.Cyan,
+                                onClick = { day = d }
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = start, onValueChange = { start = it }, label = { Text("Start") }, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = end, onValueChange = { end = it }, label = { Text("End") }, modifier = Modifier.weight(1f))

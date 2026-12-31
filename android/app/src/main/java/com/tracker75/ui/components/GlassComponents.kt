@@ -58,12 +58,18 @@ val SUBJECT_COLOR_PALETTE = listOf(
 )
 
 fun parseSubjectColor(hex: String?, fallback: Color = AttendoColors.Indigo): Color {
-    if (hex.isNullOrBlank()) return fallback
+    if (hex.isNullOrBlank() || hex == "null") return fallback
     return try {
         Color(android.graphics.Color.parseColor(hex.trim()))
     } catch (_: Exception) {
         fallback
     }
+}
+
+fun org.json.JSONObject.optCleanString(key: String, fallback: String = ""): String {
+    if (isNull(key)) return fallback
+    val v = optString(key, fallback)
+    return if (v == "null" || v.isBlank()) fallback else v
 }
 
 fun Modifier.physicsPressable(
@@ -358,15 +364,19 @@ fun GlassActionPill(
                 tint = fg,
                 modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            if (text.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(5.dp))
+            }
         }
-        Text(
-            text = text,
-            color = fg,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            maxLines = 1
-        )
+        if (text.isNotEmpty()) {
+            Text(
+                text = text,
+                color = fg,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1
+            )
+        }
     }
 }
 

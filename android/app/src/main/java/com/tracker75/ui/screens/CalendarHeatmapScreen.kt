@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import com.tracker75.ui.components.GlassActionPill
 import com.tracker75.ui.components.GlassCard
 import com.tracker75.ui.components.PageHeading
+import com.tracker75.ui.components.optCleanString
+import com.tracker75.ui.components.parseSubjectColor
 import com.tracker75.ui.components.physicsPressable
 import com.tracker75.ui.theme.AttendoColors
 import com.tracker75.viewmodel.AttendoViewModel
@@ -196,19 +198,30 @@ fun CalendarHeatmapScreen(
             }
         } else {
             items(dayList) { cls ->
-                GlassCard {
+                val rawStatus = cls.optCleanString("status", "unmarked")
+                val sColor = parseSubjectColor(cls.optCleanString("subject_color"))
+                GlassCard(accentColor = sColor.copy(alpha = 0.45f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(cls.optString("subject_name"), color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold)
-                            Text("${cls.optString("start_time")} – ${cls.optString("end_time")}", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(30.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(sColor)
+                            )
+                            Column {
+                                Text(cls.optCleanString("subject_name", "Subject"), color = AttendoColors.TextPrimary, fontWeight = FontWeight.Bold)
+                                Text("${cls.optCleanString("start_time")} - ${cls.optCleanString("end_time")}", color = AttendoColors.TextSecondary, fontSize = 12.sp)
+                            }
                         }
                         Text(
-                            cls.optString("status", "unmarked").uppercase(),
-                            color = AttendoColors.Indigo,
+                            rawStatus.uppercase(),
+                            color = sColor,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
